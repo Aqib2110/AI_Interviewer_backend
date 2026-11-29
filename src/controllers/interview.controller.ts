@@ -297,7 +297,7 @@ export const createUserInterview = async (
   }
 
   try {
-    await createUserInterviewService(
+ const interview = await createUserInterviewService(
       title,
       description,
       (req as any).user.id,
@@ -316,6 +316,7 @@ export const createUserInterview = async (
 
     return res.status(200).json({
       message: "Interview created successfully",
+      interview
     });
   } catch (error) {
     next(error);
