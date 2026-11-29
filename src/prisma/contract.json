@@ -331,6 +331,21 @@
                   }
                 }
               },
+              "resumeFocus": {
+                "many": true,
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "resumeMode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "role": {
                 "nullable": false,
                 "type": {
@@ -554,6 +569,12 @@
                 },
                 "interviewType": {
                   "column": "interviewType"
+                },
+                "resumeFocus": {
+                  "column": "resumeFocus"
+                },
+                "resumeMode": {
+                  "column": "resumeMode"
                 },
                 "role": {
                   "column": "role"
@@ -2220,6 +2241,11 @@
             "Interview": {
               "checks": [
                 {
+                  "expression": "array_position(\"resumeFocus\", NULL) IS NULL",
+                  "name": "Interview_resumeFocus_elem_not_null_bbd072ec",
+                  "prefix": "Interview_resumeFocus_elem_not_null"
+                },
+                {
                   "expression": "array_position(\"skills\", NULL) IS NULL",
                   "name": "Interview_skills_elem_not_null_79c19a4f",
                   "prefix": "Interview_skills_elem_not_null"
@@ -2317,6 +2343,17 @@
                     "namespaceId": "public",
                     "plane": "storage"
                   }
+                },
+                "resumeFocus": {
+                  "codecId": "pg/text@1",
+                  "many": true,
+                  "nativeType": "text",
+                  "nullable": true
+                },
+                "resumeMode": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": true
                 },
                 "role": {
                   "codecId": "pg/text@1",
@@ -3700,7 +3737,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e93aea4a3470974c64bee1ffd9daeb285a25b4bd1b0b0babe4c9d50681aab307"
+    "storageHash": "8472ef1e96c51f726aef375a4fa477ba40670023eb519da5fb1242d736162869"
   },
   "execution": {
     "executionHash": "526fa49dc2f03c7747139b01183ec32e2c26b17269281feded45ab7ce900ee1c",

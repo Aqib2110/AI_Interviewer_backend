@@ -59,6 +59,7 @@ export const uploadUserResume = async (
     userId: userId,
     fileKey: key,
     fileType: mimetype,
+    fileName:fileName
   }, {
     attempts: 5,
     backoff: {

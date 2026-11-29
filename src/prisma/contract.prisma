@@ -191,6 +191,8 @@ model Interview {
   endedAt       DateTime?
   expiresAt     DateTime?
   tenantId      String?
+  resumeFocus   String[]?
+  resumeMode    String?
   createdAt     DateTime  @default(now())
   interviewcandidate   Candidate?
   Report        Report?

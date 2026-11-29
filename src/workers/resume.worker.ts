@@ -32,6 +32,16 @@ export interface ParsedResume {
   projects: ParsedProject[];
 }
 
+export interface StoredResumeData {
+  file: {
+    name: string;
+    key: string;
+    type: string;
+    processedAt: string;
+  };
+  profile: ParsedResume;
+}
+
 const LEVELS: ExperienceLevel[] = [
   "ENTRY_LEVEL",
   "JUNIOR",
@@ -74,6 +84,8 @@ function normalizeParsedResume(raw: any): ParsedResume {
     ).slice(0, 8),
   };
 }
+
+
 
 const resumeProfileSchema = {
   type: "object",
@@ -176,7 +188,8 @@ const worker = new Worker(
   async (job) => {
     if (job.name !== "process_Resume") return;
 
-    const { resumeId, userId, fileKey, fileType, candidateId } = job.data;
+    const { resumeId, userId, fileKey, fileType, candidateId, fileName } =
+      job.data;
 
     try {
       console.log("Processing resume:", fileKey);
@@ -264,6 +277,16 @@ Rules:
         throw new Error("No skills or projects found in the resume");
       }
 
+      const storedResume: StoredResumeData = {
+        file: {
+          name: fileName || String(fileKey).split("/").pop() || "resume",
+          key: fileKey,
+          type: fileType,
+          processedAt: new Date().toISOString(),
+        },
+        profile: parsedResume,
+      };
+
       await db.transaction(async (tx) => {
         await tx.orm.public.Resume.where({
           id: resumeId,
@@ -271,7 +294,7 @@ Rules:
     ...(candidateId != null && { candidateId: candidateId }),
         }).update({
           status: "PROCESSED",
-          resume: JSON.stringify(parsedResume),
+          resume: JSON.stringify(storedResume),
         });
 
         if (userId) {
@@ -329,7 +352,7 @@ worker.on("failed", async (job, error) => {
 
       await db.orm.public.Resume.where({
         id: resumeId,
-    ...(userId != null && { userId: userId }),
+         ...(userId != null && { userId: userId }),
     ...(candidateId != null && { candidateId: candidateId }),
       }).update({
         status: "FAILED",

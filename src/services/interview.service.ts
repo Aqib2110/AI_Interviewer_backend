@@ -203,9 +203,6 @@ export const createUserInterviewSession = async (
     throw new AppError("interview has expired", 403);
   }
 
-
-
-
   if (candidateInterview.status === "PENDING") {
     const now = Temporal.Now.instant();
     const durationMinutes = candidateInterview.durationMinutes || 8;
@@ -266,7 +263,9 @@ export const createUserInterviewSession = async (
     candidateInterview?.user?.name,
     candidateInterview?.interviewType,
     evalutionCriteria,
-    candidateInterview?.experienceLevel
+    candidateInterview?.experienceLevel,
+    candidateInterview?.resumeFocus,
+    candidateInterview?.resumeMode
   );
 
 
@@ -398,32 +397,36 @@ export const createUserInterview = async (
   userId: number,
   email: string,
   tenantId: string,
-  skills: [],
+  skills: string[],
   role: string,
   compName: string,
   durationMinutes: number,
   interviewType: interviewTypes,
   evalutionCriteria: EvalutionCriteria[],
-  experienceLevel: experienceLevelTypes
+  experienceLevel: experienceLevelTypes,
+  resumeFocus?: string[],
+  resumeMode?: string
 ) => {
   const slug = randomBytes(16).toString("hex");
+
   return await db.orm.public.Interview.create({
     title,
     description,
     createdBy: userId,
     candidateEmail: email,
     candidateId: userId,
-    tenantId: tenantId,
+    tenantId,
     status: "PENDING",
-    skills: skills && skills,
+    skills,
     role,
     compName,
     slug,
     durationMinutes,
     interviewType,
-    evalutionCriteria:
-      evalutionCriteria as unknown as JsonValue,
-    experienceLevel: experienceLevel
+    evalutionCriteria: evalutionCriteria as unknown as JsonValue,
+    experienceLevel,
+    ...(resumeFocus != null && { resumeFocus }),
+    ...(resumeMode != null && { resumeMode })
   });
 };
 
@@ -544,6 +547,7 @@ export const createOrgCandidate = async (
       candidateId: resume.candidateId,
       fileKey: key,
       fileType: mimetype,
+      fileName: fileName
     },
       {
         attempts: 5,

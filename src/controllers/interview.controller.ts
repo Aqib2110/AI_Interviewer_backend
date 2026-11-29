@@ -250,7 +250,7 @@ export const createUserInterview = async (
   res: Response,
   next: NextFunction,
 ) => {
-  const { title, description, skills, compName, role, durationMinutes, evalutionCriteria, interviewType, experienceLevel } = req.body;
+  const { title, description, skills, compName, role, durationMinutes, evalutionCriteria, interviewType, experienceLevel,resumeMode,resumeFocus } = req.body;
   const intType: interviewTypes = interviewType;
   const evalCriteria: EvalutionCriteria[] = evalutionCriteria;
   const exprLevel: experienceLevelTypes = experienceLevel;
@@ -309,7 +309,9 @@ export const createUserInterview = async (
       durationMinutes,
       intType,
       evalCriteria,
-      exprLevel
+      exprLevel,
+      resumeFocus,
+      resumeMode
     );
 
     return res.status(200).json({

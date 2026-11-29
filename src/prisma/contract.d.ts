@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e93aea4a3470974c64bee1ffd9daeb285a25b4bd1b0b0babe4c9d50681aab307'>;
+  StorageHashBase<'8472ef1e96c51f726aef375a4fa477ba40670023eb519da5fb1242d736162869'>;
 export type ExecutionHash =
   ExecutionHashBase<'526fa49dc2f03c7747139b01183ec32e2c26b17269281feded45ab7ce900ee1c'>;
 export type ProfileHash =
@@ -277,6 +277,8 @@ export type FieldOutputTypes = {
       readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly interviewType: 'TECHNICAL' | 'BEHAVIORAL' | 'PROJECT_BASED' | 'MIXED' | 'HR';
+      readonly resumeFocus: ReadonlyArray<CodecTypes['pg/text@1']['output']> | null;
+      readonly resumeMode: CodecTypes['pg/text@1']['output'] | null;
       readonly role: CodecTypes['pg/text@1']['output'];
       readonly score: CodecTypes['pg/int4@1']['output'] | null;
       readonly sessionResumptionHandle: CodecTypes['pg/text@1']['output'] | null;
@@ -415,6 +417,8 @@ export type FieldInputTypes = {
       readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly interviewType: 'TECHNICAL' | 'BEHAVIORAL' | 'PROJECT_BASED' | 'MIXED' | 'HR';
+      readonly resumeFocus: ReadonlyArray<CodecTypes['pg/text@1']['input']> | null;
+      readonly resumeMode: CodecTypes['pg/text@1']['input'] | null;
       readonly role: CodecTypes['pg/text@1']['input'];
       readonly score: CodecTypes['pg/int4@1']['input'] | null;
       readonly sessionResumptionHandle: CodecTypes['pg/text@1']['input'] | null;
@@ -553,6 +557,8 @@ export type StorageColumnTypes = {
       readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
       readonly id: CodecTypes['pg/text@1']['output'];
       readonly interviewType: 'TECHNICAL' | 'BEHAVIORAL' | 'PROJECT_BASED' | 'MIXED' | 'HR';
+      readonly resumeFocus: ReadonlyArray<CodecTypes['pg/text@1']['output']> | null;
+      readonly resumeMode: CodecTypes['pg/text@1']['output'] | null;
       readonly role: CodecTypes['pg/text@1']['output'];
       readonly score: CodecTypes['pg/int4@1']['output'] | null;
       readonly sessionResumptionHandle: CodecTypes['pg/text@1']['output'] | null;
@@ -691,6 +697,8 @@ export type StorageColumnInputTypes = {
       readonly expiresAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
       readonly id: CodecTypes['pg/text@1']['input'];
       readonly interviewType: 'TECHNICAL' | 'BEHAVIORAL' | 'PROJECT_BASED' | 'MIXED' | 'HR';
+      readonly resumeFocus: ReadonlyArray<CodecTypes['pg/text@1']['input']> | null;
+      readonly resumeMode: CodecTypes['pg/text@1']['input'] | null;
       readonly role: CodecTypes['pg/text@1']['input'];
       readonly score: CodecTypes['pg/int4@1']['input'] | null;
       readonly sessionResumptionHandle: CodecTypes['pg/text@1']['input'] | null;
@@ -833,6 +841,8 @@ export namespace Models {
     expiresAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
     id: CodecTypes['pg/text@1']['output'];
     interviewType: 'TECHNICAL' | 'BEHAVIORAL' | 'PROJECT_BASED' | 'MIXED' | 'HR';
+    resumeFocus: ReadonlyArray<CodecTypes['pg/text@1']['output']> | null;
+    resumeMode: CodecTypes['pg/text@1']['output'] | null;
     role: CodecTypes['pg/text@1']['output'];
     score: CodecTypes['pg/int4@1']['output'] | null;
     sessionResumptionHandle: CodecTypes['pg/text@1']['output'] | null;
@@ -1221,6 +1231,16 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/enum@1';
                   readonly nullable: false;
                   readonly typeParams: { readonly typeName: 'InterviewType' };
+                };
+                readonly resumeFocus: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly resumeMode: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
                 };
                 readonly role: {
                   readonly nativeType: 'text';
@@ -2469,6 +2489,15 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly typeName: 'InterviewType' };
                 };
               };
+              readonly resumeFocus: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: true;
+              };
+              readonly resumeMode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly role: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -2610,6 +2639,8 @@ type ContractBase = Omit<
                 readonly expiresAt: { readonly column: 'expiresAt' };
                 readonly id: { readonly column: 'id' };
                 readonly interviewType: { readonly column: 'interviewType' };
+                readonly resumeFocus: { readonly column: 'resumeFocus' };
+                readonly resumeMode: { readonly column: 'resumeMode' };
                 readonly role: { readonly column: 'role' };
                 readonly score: { readonly column: 'score' };
                 readonly sessionResumptionHandle: { readonly column: 'sessionResumptionHandle' };
