@@ -414,21 +414,21 @@ OUTPUT RULES:
 );
 
 worker.on("ready", () => {
-  console.log("Interview worker is ready");
+  console.log("assessment worker is ready");
 });
 
 worker.on("active", (job) => {
-  console.log("Interview job started:", job.id, job.name);
+  console.log("assessment job started:", job.id, job.name);
 });
 
 worker.on("completed", (job) => {
-  console.log("Interview job completed:", job.id);
+  console.log("assessment job completed:", job.id);
 });
 
 worker.on("failed", (job, error) => {
-  console.error("Interview job failed:", job?.id, error);
+  console.error("assessment job failed:", job?.id, error);
 });
 
 worker.on("error", (error) => {
-  console.error("Interview worker error:", error);
+  console.error("assessment worker error:", error);
 });
