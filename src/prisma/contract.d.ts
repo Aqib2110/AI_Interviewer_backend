@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'295197a7c7d9943623c4b47c9a5decdd3217ed2275e45eef3f80550ad59b388a'>;
+  StorageHashBase<'e93aea4a3470974c64bee1ffd9daeb285a25b4bd1b0b0babe4c9d50681aab307'>;
 export type ExecutionHash =
   ExecutionHashBase<'526fa49dc2f03c7747139b01183ec32e2c26b17269281feded45ab7ce900ee1c'>;
 export type ProfileHash =
@@ -356,10 +356,11 @@ export type FieldOutputTypes = {
     };
     readonly Resume: {
       readonly candidateId: CodecTypes['pg/text@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly fileKey: CodecTypes['pg/text@1']['output'];
       readonly fileUrl: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
-      readonly skills: CodecTypes['pg/text@1']['output'] | null;
+      readonly resume: CodecTypes['pg/text@1']['output'] | null;
       readonly status: 'PENDING' | 'FAILED' | 'PROCESSED';
       readonly userId: CodecTypes['pg/int4@1']['output'] | null;
     };
@@ -493,10 +494,11 @@ export type FieldInputTypes = {
     };
     readonly Resume: {
       readonly candidateId: CodecTypes['pg/text@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly fileKey: CodecTypes['pg/text@1']['input'];
       readonly fileUrl: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
-      readonly skills: CodecTypes['pg/text@1']['input'] | null;
+      readonly resume: CodecTypes['pg/text@1']['input'] | null;
       readonly status: 'PENDING' | 'FAILED' | 'PROCESSED';
       readonly userId: CodecTypes['pg/int4@1']['input'] | null;
     };
@@ -630,10 +632,11 @@ export type StorageColumnTypes = {
     };
     readonly Resume: {
       readonly candidateId: CodecTypes['pg/text@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly fileKey: CodecTypes['pg/text@1']['output'];
       readonly fileUrl: CodecTypes['pg/text@1']['output'];
       readonly id: CodecTypes['pg/text@1']['output'];
-      readonly skills: CodecTypes['pg/text@1']['output'] | null;
+      readonly resume: CodecTypes['pg/text@1']['output'] | null;
       readonly status: 'PENDING' | 'FAILED' | 'PROCESSED';
       readonly userId: CodecTypes['pg/int4@1']['output'] | null;
     };
@@ -767,10 +770,11 @@ export type StorageColumnInputTypes = {
     };
     readonly Resume: {
       readonly candidateId: CodecTypes['pg/text@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly fileKey: CodecTypes['pg/text@1']['input'];
       readonly fileUrl: CodecTypes['pg/text@1']['input'];
       readonly id: CodecTypes['pg/text@1']['input'];
-      readonly skills: CodecTypes['pg/text@1']['input'] | null;
+      readonly resume: CodecTypes['pg/text@1']['input'] | null;
       readonly status: 'PENDING' | 'FAILED' | 'PROCESSED';
       readonly userId: CodecTypes['pg/int4@1']['input'] | null;
     };
@@ -961,10 +965,11 @@ export namespace Models {
   };
   export type public_Resume = {
     candidateId: CodecTypes['pg/text@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     fileKey: CodecTypes['pg/text@1']['output'];
     fileUrl: CodecTypes['pg/text@1']['output'];
     id: CodecTypes['pg/text@1']['output'];
-    skills: CodecTypes['pg/text@1']['output'] | null;
+    resume: CodecTypes['pg/text@1']['output'] | null;
     status: 'PENDING' | 'FAILED' | 'PROCESSED';
     userId: CodecTypes['pg/int4@1']['output'] | null;
     candidate: public_Candidate | null;
@@ -1965,6 +1970,12 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
                 };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
                 readonly fileKey: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
@@ -1980,7 +1991,7 @@ type ContractBase = Omit<
                   readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                 };
-                readonly skills: {
+                readonly resume: {
                   readonly nativeType: 'text';
                   readonly codecId: 'pg/text@1';
                   readonly nullable: true;
@@ -3258,6 +3269,13 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
               readonly fileKey: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -3270,7 +3288,7 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
-              readonly skills: {
+              readonly resume: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
@@ -3315,10 +3333,11 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly candidateId: { readonly column: 'candidateId' };
+                readonly createdAt: { readonly column: 'createdAt' };
                 readonly fileKey: { readonly column: 'fileKey' };
                 readonly fileUrl: { readonly column: 'fileUrl' };
                 readonly id: { readonly column: 'id' };
-                readonly skills: { readonly column: 'skills' };
+                readonly resume: { readonly column: 'resume' };
                 readonly status: { readonly column: 'status' };
                 readonly userId: { readonly column: 'userId' };
               };

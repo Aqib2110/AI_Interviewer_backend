@@ -111,9 +111,12 @@ export const getDashboardData = async (userId: number) => {
 };
 
 export const getUserResume = async (id: number) => {
-  return await db.orm.public.Resume.where({
-    userId: id,
-  }).all();
+  return await db.orm.public.Resume
+    .where({
+      userId: id,
+    })
+    .orderBy((r) => r.createdAt.asc())
+    .all();
 };
 
 export const getUserOrganizations = async (userId: number) => {

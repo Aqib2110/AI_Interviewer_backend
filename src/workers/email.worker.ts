@@ -10,6 +10,8 @@ import { db } from '../prisma/db.js';
 
 console.log("Email worker file loaded");
 
+
+
 const worker = new Worker(
   "Email",
   async (job) => {

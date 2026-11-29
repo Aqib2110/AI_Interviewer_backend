@@ -257,9 +257,10 @@ model Resume{
 id String @id @default(uuid())
 fileUrl String
 fileKey String
-skills String?
+resume String?
 status pg.enum(ResumeState)
 userId Int?
+createdAt DateTime @default(now())
 candidateId String?
 candidate Candidate? @relation(fields:[candidateId],references:[id])
 user User? @relation(fields: [userId], references: [id])
