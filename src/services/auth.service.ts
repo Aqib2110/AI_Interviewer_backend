@@ -60,7 +60,7 @@ export const refreshTokenService = async (refreshToken: string) => {
   try {
     payload = jwt.verify(
       refreshToken,
-      process.env.JWT_SECRET!,
+      process.env.JWT_REFRESH_SECRET!
     ) as typeof payload;
   } catch {
     throw new AppError("Invalid or expired refresh token", 401);
@@ -75,12 +75,27 @@ export const refreshTokenService = async (refreshToken: string) => {
     throw new AppError("Session has been revoked", 401);
   }
 
- const accessToken = generateAccessToken({
+  const newAccessToken = generateAccessToken({
     id: payload.id,
     sessionId: session.id,
     name: payload.name,
     email: payload.email,
   });
 
-  return accessToken;
+  const newRefreshToken = generateRefreshToken({
+    id: payload.id,
+    name: payload.name,
+    email: payload.email,
+  });
+
+  await db.orm.public.Session.where({
+    id:session.id,
+  }).update({
+    refreshToken:newRefreshToken
+  });
+
+  return {
+    accessToken: newAccessToken,
+    newRefreshToken: newRefreshToken,
+  };
 };

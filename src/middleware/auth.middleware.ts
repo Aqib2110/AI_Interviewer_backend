@@ -24,7 +24,7 @@ export const authMiddlware = (
       });
     }
 
-    const authUser = jwt.verify(token, process.env.JWT_SECRET!) as {
+    const authUser = jwt.verify(token, process.env.JWT_ACCESS_SECRET!) as {
       id: number;
       sessionId: string;
       name: string;

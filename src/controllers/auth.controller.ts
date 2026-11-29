@@ -15,24 +15,24 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
 
     const { accessToken, refreshToken, user } = await loginService(email, password);
 
-   res.cookie("refreshToken", refreshToken, {
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "production",
-  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-  maxAge: 60 * 60 * 1000,
-  path: "/",
-});
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: "/",
+    });
 
-     const userInfo = {
-        id:user.id,
-        name:user.name,
-        email:user.email,
-        token: accessToken
-      };
+    const userInfo = {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      token: accessToken
+    };
     return res.status(201).json({
-      user:userInfo,
-      organizations:user.memberships,
-      context:user.session?.currentTenantId,
+      user: userInfo,
+      organizations: user.memberships,
+      context: user.session?.currentTenantId,
       message: "User logged in successfully",
     });
   } catch (error) {
@@ -68,19 +68,6 @@ const refresh = async (
   next: NextFunction
 ) => {
   try {
-    const allowedOrigins = process.env.FRONTEND_URL
-      ?.split(",")
-      .map(origin => origin.trim().replace(/\/$/, ""));
-
-    if (!allowedOrigins?.length) {
-      throw new AppError("FRONTEND_URL is not defined", 500);
-    }
-
-    const requestOrigin = req.headers.origin;
-
-    if (!requestOrigin || !allowedOrigins.includes(requestOrigin)) {
-      throw new AppError("Origin not allowed", 403);
-    }
 
     const refreshToken = req.cookies?.refreshToken;
 
@@ -88,7 +75,15 @@ const refresh = async (
       throw new AppError("Refresh token is required", 401);
     }
 
-    const accessToken = await refreshTokenService(refreshToken);
+    const { accessToken, newRefreshToken } = await refreshTokenService(refreshToken);
+
+    res.cookie("refreshToken", newRefreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+      path: "/",
+    });
 
     return res.status(200).json({
       message: "Access token refreshed",
