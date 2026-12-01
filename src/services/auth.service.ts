@@ -41,7 +41,15 @@ const user = await db.orm.public.User.where({ email })
     email: user.email,
   });
 
-  return { accessToken, refreshToken, user };
+  const userProfile = {
+    id:user.id,
+    name:user.name,
+    email:user.email,
+    session:user.session,
+    memberships:user.memberships
+  }
+
+  return { accessToken, refreshToken, user:userProfile };
 };
 
 export const logoutService = async (userId: number) => {

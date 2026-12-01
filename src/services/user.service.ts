@@ -106,18 +106,26 @@ export const getDashboardData = async (userId: number) => {
   return await db.orm.public.User.where({
     id: userId,
   })
+  .select("id","name","email","createdAt")
     .include("interviews")
     .include("createdInterviews")
     .first();
 };
 
 export const getUserResume = async (id: number) => {
-  return await db.orm.public.Resume
-    .where({
-      userId: id,
-    })
+  const resumes = await db.orm.public.Resume
+    .where({ userId: id })
     .orderBy((r) => r.createdAt.asc())
     .all();
+
+  return Promise.all(
+    resumes.map(async ({ fileKey, ...resume }) => ({
+      ...resume,
+      fileUrl: fileKey
+        ? await getSignedUrlFromS3(fileKey)
+        : null,
+    }))
+  );
 };
 
 export const getUserOrganizations = async (userId: number) => {
@@ -144,7 +152,9 @@ export const getUserDashOverview = async (
 
   const resume = await db.orm.public.Resume.where({
     userId,
-  }).first();
+  })
+  .select("candidateId","createdAt","id","resume","status","userId")
+  .first();
 
   return { stats, interviews, resume };
 };
@@ -173,14 +183,21 @@ export const getPublicReport = async (token: string) => {
   if (!interview) {
     throw new AppError("Interview not found", 404);
   }
-  let videoUrls = [];
-  for (const key of interview?.InterviewSegment) {
-    const url = await getSignedUrlFromS3(key?.videoKey);
-    videoUrls.push(url)
-  }
+
+  const videoUrls = await Promise.all(
+    (interview.InterviewSegment ?? []).map(
+      ({ videoKey }) =>
+        videoKey ? getSignedUrlFromS3(videoKey) : null
+    )
+  );
+
+  const InterviewSegment = (interview.InterviewSegment ?? []).map(
+    ({ videoKey, ...segment }) => segment
+  );
 
   return {
     ...interview,
+    InterviewSegment,
     videoUrls,
   };
 };

@@ -5,6 +5,7 @@ import { AppError } from "../Errors/App.error.js";
 import { and } from "@prisma/orm-postgres/orm-client";
 import { or } from "@prisma/orm-postgres/orm-client";
 import redis from "../lib/redis.js";
+import { getSignedUrlFromS3 } from "../lib/s3.js";
 
 type OrgDashOverview = {
   stats: {
@@ -326,13 +327,33 @@ export const getOrgQueryData = async (q: string, tenantId: string) => {
 }
 
 export const getCandidateInfo = async (id: string) => {
-  return db.orm.public.Interview.where((iv) =>
+  const interview = await db.orm.public.Interview.where((iv) =>
     iv.interviewcandidate.some({ id: id }),
   )
     .include("interviewcandidate", (candidate) =>
       candidate.include("resume"),
     ).include("Report")
-    .all();
+    .first();
+
+     if (!interview) {
+    throw new AppError("Interview not found", 404);
+  }
+
+  const resumeKey = interview?.interviewcandidate?.resume?.fileKey;
+  const fileUrl = resumeKey ?
+  await getSignedUrlFromS3(resumeKey) : null;
+
+  return {
+    ...interview,
+    interviewcandidate:interview?.interviewcandidate ? {
+      ...interview.interviewcandidate,
+      resume: interview.interviewcandidate.resume ? {
+        ...interview.interviewcandidate.resume,
+        fileUrl: fileUrl,
+        fileKey: null
+      } : null,
+    } : null
+  }
 };
 
 export const getOrgInvitations = async (userId: number, tenantId: string) => {

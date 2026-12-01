@@ -343,6 +343,7 @@ export const getOrgInterviews = async (tenantId: string) => {
     .all();
 };
 
+
 export const getOrgInterviewDetails = async (
   tenantId: string,
   slug: string,
@@ -363,6 +364,13 @@ export const getOrgInterviewDetails = async (
       "createdAt",
       "tenantId",
       "endedAt",
+      "startedAt",
+      "expiresAt",
+      "durationMinutes",
+      "interviewType",
+      "evalutionCriteria",
+      "createdBy",
+      "candidateEmail",
     )
     .include("InterviewSegment")
     .include("interviewcandidate", (candidate) =>
@@ -376,20 +384,41 @@ export const getOrgInterviewDetails = async (
     throw new AppError("Interview not found", 404);
   }
 
-  let videoUrls = [];
-  if (interview?.InterviewSegment) {
-    for (const key of interview?.InterviewSegment) {
-      const videoKey = key?.videoKey || null;
-      const url = videoKey ? await getSignedUrlFromS3(videoKey) : null;
-      videoUrls.push(url)
-    }
-  }
+  const videoUrls = await Promise.all(
+    (interview.InterviewSegment ?? []).map(({ videoKey }) =>
+      videoKey ? getSignedUrlFromS3(videoKey) : null
+    )
+  );
+
+  const InterviewSegment = (interview.InterviewSegment ?? []).map(
+    ({ videoKey, ...segment }) => segment
+  );
+
+  const resumeKey = interview.interviewcandidate?.resume?.fileKey;
+
+  const fileUrl = resumeKey
+    ? await getSignedUrlFromS3(resumeKey)
+    : null;
 
   return {
     ...interview,
+    InterviewSegment,
+    interviewcandidate: interview.interviewcandidate
+      ? {
+          ...interview.interviewcandidate,
+          resume: interview.interviewcandidate.resume
+            ? {
+                ...interview.interviewcandidate.resume,
+                fileUrl,
+                fileKey: null,
+              }
+            : null,
+        }
+      : null,
     videoUrls,
   };
 };
+
 
 export const createUserInterview = async (
   title: string,
@@ -441,8 +470,10 @@ export const getUserInterviews = async (userId: number) => {
     .all();
 };
 
-export const getUserInterviewDetails = async (userId: number, slug: string) => {
-  console.log(userId, slug, "info");
+export const getUserInterviewDetails = async (
+  userId: number,
+  slug: string
+) => {
   const interview = await db.orm.public.Interview
     .where((i) =>
       and(
@@ -458,17 +489,24 @@ export const getUserInterviewDetails = async (userId: number, slug: string) => {
     .include("Report")
     .first();
 
-  let videoUrls = [];
-  if (interview?.InterviewSegment) {
-    for (const key of interview?.InterviewSegment) {
-      const videoKey = key?.videoKey || null;
-      const url = videoKey ? await getSignedUrlFromS3(videoKey) : null;
-      videoUrls.push(url)
-    }
+  if (!interview) {
+    throw new AppError("interview not found", 404);
   }
+
+  const videoUrls = await Promise.all(
+    (interview.InterviewSegment ?? []).map(
+      ({ videoKey }) =>
+        videoKey ? getSignedUrlFromS3(videoKey) : null
+    )
+  );
+
+  const InterviewSegment = (interview.InterviewSegment ?? []).map(
+    ({ videoKey, ...segment }) => segment
+  );
 
   return {
     ...interview,
+    InterviewSegment,
     videoUrls,
   };
 };
