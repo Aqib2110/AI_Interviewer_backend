@@ -24,9 +24,7 @@ export const createOrganization = async (
   orgName: string,
 ) => {
   return await db.transaction(async (tx: any) => {
-    let user = await tx.orm.public.User.findUnique({
-      where: { email },
-    });
+    let user = await tx.orm.public.User.where({ email }).first();
 
     if (user) {
       const isPasswordValid = await bcrypt.compare(
@@ -47,9 +45,9 @@ export const createOrganization = async (
       });
     }
 
-    const existingOrg = await tx.orm.public.Organization.findFirst({
-      where: { adminId: user.id },
-    });
+    const existingOrg = await tx.orm.public.Organization.where({
+      adminId: user.id,
+    }).first();
 
     if (existingOrg) {
       throw new AppError("You have already created an organization.", 409);
