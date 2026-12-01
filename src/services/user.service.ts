@@ -3,6 +3,7 @@ import { ResumeQueue } from "../lib/queue.js";
 import { getSignedUrlFromS3, uploadFileToS3 } from "../lib/s3.js";
 import { AppError } from "../Errors/App.error.js";
 import redis from "../lib/redis.js";
+import bcrypt from "bcrypt";
 import { or } from "@prisma/orm-postgres/orm-client";
 
 type UserDashOverview = {
@@ -19,10 +20,11 @@ export const createUser = async (
   email: string,
   password: string,
 ) => {
+  const hashedPassword = await bcrypt.hash(password, 12);
   return await db.orm.public.User.create({
     name,
     email,
-    password,
+    password: hashedPassword,
   });
 };
 

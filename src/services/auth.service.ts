@@ -2,6 +2,7 @@ import { db } from "../prisma/db.js";
 import { AppError } from "../Errors/App.error.js";
 import { generateAccessToken, generateRefreshToken } from "../lib/tokens.js";
 import jwt from "jsonwebtoken";
+import bcrypt from "bcrypt";
 
 export const loginService = async (email: string, password: string) => {
 const user = await db.orm.public.User.where({ email })
@@ -15,7 +16,9 @@ const user = await db.orm.public.User.where({ email })
     throw new AppError("User not found", 404);
   }
 
-  if (user.password !== password) {
+  const isMatch = await bcrypt.compare(password, user.password);
+
+  if (!isMatch) {
     throw new AppError("Incorrect email or password", 401);
   }
 

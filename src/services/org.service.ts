@@ -5,6 +5,7 @@ import { AppError } from "../Errors/App.error.js";
 import { and } from "@prisma/orm-postgres/orm-client";
 import { or } from "@prisma/orm-postgres/orm-client";
 import redis from "../lib/redis.js";
+import bcrypt from "bcrypt";
 import { getSignedUrlFromS3 } from "../lib/s3.js";
 
 type OrgDashOverview = {
@@ -14,6 +15,7 @@ type OrgDashOverview = {
   };
   interviews: unknown[];
 };
+
 
 export const createOrganization = async (
   name: string,
@@ -26,22 +28,31 @@ export const createOrganization = async (
       where: { email },
     });
 
-    if (!user) {
+    if (user) {
+      const isPasswordValid = await bcrypt.compare(
+        password,
+        user.password,
+      );
+
+      if (!isPasswordValid) {
+        throw new AppError("Invalid email or password", 401);
+      }
+    } else {
+      const hashedPassword = await bcrypt.hash(password, 12);
+
       user = await tx.orm.public.User.create({
         name,
         email,
-        password,
+        password: hashedPassword,
       });
     }
 
     const existingOrg = await tx.orm.public.Organization.findFirst({
-      where: {
-        adminId: user.id,
-      },
+      where: { adminId: user.id },
     });
 
     if (existingOrg) {
-      throw new Error("You have already created an organization.");
+      throw new AppError("You have already created an organization.", 409);
     }
 
     const org = await tx.orm.public.Organization.create({
