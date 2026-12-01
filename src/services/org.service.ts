@@ -22,11 +22,27 @@ export const createOrganization = async (
   orgName: string,
 ) => {
   return await db.transaction(async (tx: any) => {
-    const user = await tx.orm.public.User.create({
-      name,
-      email,
-      password,
+    let user = await tx.orm.public.User.findUnique({
+      where: { email },
     });
+
+    if (!user) {
+      user = await tx.orm.public.User.create({
+        name,
+        email,
+        password,
+      });
+    }
+
+    const existingOrg = await tx.orm.public.Organization.findFirst({
+      where: {
+        adminId: user.id,
+      },
+    });
+
+    if (existingOrg) {
+      throw new Error("You have already created an organization.");
+    }
 
     const org = await tx.orm.public.Organization.create({
       name: orgName,
