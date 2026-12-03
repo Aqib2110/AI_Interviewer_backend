@@ -23,15 +23,9 @@ async function cleanupIncompleteUploads(dryRun = true) {
     for (const upload of result.Uploads ?? []) {
       if (!upload.Key || !upload.UploadId) continue;
 
-      console.log({
-        key: upload.Key,
-        uploadId: upload.UploadId,
-        initiated: upload.Initiated,
-      });
 
       if (dryRun) continue;
 
-      // Safety check: only target the recording key pattern.
      if (!/^interviews\/[^/]+\/[^/]+\/recording\.webm$/.test(upload.Key)) {
   continue;
 }
@@ -45,7 +39,6 @@ async function cleanupIncompleteUploads(dryRun = true) {
       );
 
       aborted++;
-      console.log("Aborted:", upload.Key);
     }
 
     KeyMarker = result.IsTruncated
@@ -57,11 +50,11 @@ async function cleanupIncompleteUploads(dryRun = true) {
       : undefined;
   } while (KeyMarker);
 
-  console.log(
-    dryRun
-      ? "Dry run complete. No uploads were deleted."
-      : `Cleanup complete. Aborted ${aborted} uploads.`
-  );
+//   console.log(
+//     dryRun
+//       ? "Dry run complete. No uploads were deleted."
+//       : `Cleanup complete. Aborted ${aborted} uploads.`
+//   );
 }
 
 cleanupIncompleteUploads(false).catch(console.error);

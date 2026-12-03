@@ -8,7 +8,6 @@ const worker = new Worker(
   "Interview",
   async (job) => {
 
-    console.log("Interview worker received job:", job.name, job.data);
     if (job.name === "expire_interview") {
       try {
         const { interviewId } = job.data;

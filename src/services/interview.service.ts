@@ -39,9 +39,12 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
 
   if (candidateInterview.status === "PENDING") {
     const now = Temporal.Now.instant();
-    const durationMinutes = candidateInterview.durationMinutes || 8;
+    const durationMinutes = Math.min(
+      15,
+      Math.max(1, candidateInterview.durationMinutes || 8)
+    );
+    const UPLOAD_GRACE_MS = 2 * 60 * 1000;
     const expiresAt = now.add({ seconds: Math.round(durationMinutes * 60) });
-
     await db.transaction(async (tx: any) => {
       const interview = await tx.orm.public.Interview
         .where({
@@ -78,8 +81,11 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
       },
       {
         jobId: `expire_interview_${id}_${candidateInterview.id}`,
-        delay: 4 * 60 * 1000,
-        attempts: 3,
+        delay: Math.max(
+          0,
+          expiresAt.epochMilliseconds + UPLOAD_GRACE_MS - Date.now()
+        ),
+         attempts: 3,
         backoff: {
           type: "exponential",
           delay: 2000,
@@ -93,14 +99,7 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
         },
       }
     );
-    console.log("JOB CREATED:", {
-      id: job.id,
-      name: job.name,
-      delay: job.opts.delay,
-      timestamp: job.timestamp,
-      processedOn: job.processedOn,
-    });
-    console.log("JOB STATE:", await job.getState());
+   
 
   }
 
@@ -159,6 +158,7 @@ export const interviewSegmentComplete = async (uploadId: string, segmentId: stri
   }
 
   const videoKey = interviewSegment?.videoKey;
+
   await multiPartCompleted(videoKey, uploadId);
 }
 
@@ -405,15 +405,15 @@ export const getOrgInterviewDetails = async (
     InterviewSegment,
     interviewcandidate: interview.interviewcandidate
       ? {
-          ...interview.interviewcandidate,
-          resume: interview.interviewcandidate.resume
-            ? {
-                ...interview.interviewcandidate.resume,
-                fileUrl,
-                fileKey: null,
-              }
-            : null,
-        }
+        ...interview.interviewcandidate,
+        resume: interview.interviewcandidate.resume
+          ? {
+            ...interview.interviewcandidate.resume,
+            fileUrl,
+            fileKey: null,
+          }
+          : null,
+      }
       : null,
     videoUrls,
   };
@@ -568,7 +568,6 @@ export const createOrgCandidate = async (
     }
 
     const key = `user/documents/${crypto.randomUUID()}-${fileName}`;
-    console.log(key, "key");
 
     await uploadFileToS3(key, buffer, mimetype);
 
@@ -692,8 +691,8 @@ export const createUserInterviewMsg = async (
 export const createOrgInterviewMsg = async (
   interviewId: string,
   slug: string,
-  userMsg: string,
-  aiMsg: string,
+  userMsg: string='-',
+  aiMsg: string="-",
   organizationId: string,
   askedAt: Date,
   segmentId: string,

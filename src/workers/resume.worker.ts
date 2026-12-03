@@ -192,7 +192,6 @@ const worker = new Worker(
       job.data;
 
     try {
-      console.log("Processing resume:", fileKey);
 
       if (userId == null && candidateId == null) {
         throw new Error("Resume owner is missing");
@@ -307,7 +306,6 @@ Rules:
         }
       });
 
-      console.log("Resume processed successfully:", resumeId);
     } catch (error) {
       console.error(
         "Error processing resume:",

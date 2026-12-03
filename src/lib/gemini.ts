@@ -11,7 +11,7 @@ export const gemini = new GoogleGenAI({
 });
 
 const MAX_DURATION_MINUTES = 15;
-const NEW_SESSION_WINDOW_MS = 2 * 60 * 1000;
+const NEW_SESSION_WINDOW_MS = 60 * 1000;
 const TOKEN_BUFFER_MS = 60 * 1000;
 const MALE_VOICE_NAME = process.env.GEMINI_LIVE_VOICE_NAME || "Charon";
 const MAX_RESUME_FOCUS = 8;
@@ -839,6 +839,7 @@ export const geminiLiveSession = async (
           ? { model: process.env.GEMINI_LIVE_VOICE_MODEL }
           : {}),
         config: {
+          sessionResumption: {},
           responseModalities: [Modality.AUDIO],
           speechConfig: {
             voiceConfig: {

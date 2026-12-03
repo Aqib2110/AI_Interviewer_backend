@@ -45,11 +45,10 @@ model User {
   password    String
   name        String
   createdAt   DateTime     @default(now())
-
-  adminOf     Organization[] @relation("OrgAdmin")
+  organization Organization?
   memberships Membership[]
   session     Session?
-  interviews Interview[]? @relation("candidate")
+  interviews Interview[] @relation("candidate")
   createdInterviews Interview[] @relation("createdBy")
   workspaces Workspace[]
   resume Resume[]
@@ -58,7 +57,7 @@ model User {
 model Organization {
   id          String       @id @default(uuid())
   name        String
-  adminId     Int
+  adminId     Int          @unique
   createdAt   DateTime     @default(now())
   workspaces     Workspace[]
   memberships Membership[]

@@ -279,7 +279,6 @@ const assessmentSchema = {
 const worker = new Worker(
   "AIAssessment",
   async (job) => {
-    console.log("AIAssessment worker received job:", job.name, job.data);
 
     if (job.name !== "skills_evaluation") return;
 
@@ -397,7 +396,6 @@ OUTPUT RULES:
 
 
 
-      console.log("AI assessment report generated successfully");
     } catch (error) {
       console.error(
         "Interview AI assessment failed:",

@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'8472ef1e96c51f726aef375a4fa477ba40670023eb519da5fb1242d736162869'>;
+  StorageHashBase<'368ff71ea271752b368419a78284f2c7580ac365072be993e6e7a739b999d798'>;
 export type ExecutionHash =
   ExecutionHashBase<'526fa49dc2f03c7747139b01183ec32e2c26b17269281feded45ab7ce900ee1c'>;
 export type ProfileHash =
@@ -1002,18 +1002,18 @@ export namespace Models {
     id: CodecTypes['pg/int4@1']['output'];
     name: CodecTypes['pg/text@1']['output'];
     password: CodecTypes['pg/text@1']['output'];
-    adminOf: public_Organization[];
     createdInterviews: public_Interview[];
     interviews: public_Interview[];
     memberships: public_Membership[];
+    organization: public_Organization | null;
     resume: public_Resume[];
     session: public_Session | null;
     workspaces: public_Workspace[];
     readonly [RelationKeys]?:
-      | 'adminOf'
       | 'createdInterviews'
       | 'interviews'
       | 'memberships'
+      | 'organization'
       | 'resume'
       | 'session'
       | 'workspaces';
@@ -1823,15 +1823,8 @@ type ContractBase = Omit<
                 };
               };
               primaryKey: { readonly columns: readonly ['id'] };
-              uniques: readonly [];
-              indexes: readonly [
-                {
-                  readonly name: 'Organization_adminId_idx_530179db';
-                  readonly prefix: 'Organization_adminId_idx';
-                  readonly columns: readonly ['adminId'];
-                  readonly unique: false;
-                },
-              ];
+              uniques: readonly [{ readonly columns: readonly ['adminId'] }];
+              indexes: readonly [];
               foreignKeys: readonly [
                 {
                   readonly source: {
@@ -3462,17 +3455,6 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
-              readonly adminOf: {
-                readonly to: {
-                  readonly namespace: 'public' & NamespaceId;
-                  readonly model: 'Organization';
-                };
-                readonly cardinality: '1:N';
-                readonly on: {
-                  readonly localFields: readonly ['id'];
-                  readonly targetFields: readonly ['adminId'];
-                };
-              };
               readonly createdInterviews: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3504,6 +3486,18 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly organization: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Organization';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['adminId'];
                 };
               };
               readonly resume: {

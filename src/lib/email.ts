@@ -1,7 +1,6 @@
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 dotenv.config();
-console.log(process.env.GMAIL_USER,"email");
 
 export const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -16,16 +15,11 @@ export const sendEmail = async (
   subject: string,
   html: string
 ) => {
-  console.log("1. Email function started");
-  console.log("2. Gmail user:", process.env.GMAIL_USER);
-  console.log("3. Recipient:", to);
 
   try {
-    console.log("4. Checking SMTP connection...");
 
     await transporter.verify();
 
-    console.log("5. SMTP connection successful");
 
     const info = await transporter.sendMail({
       from: `"Intervia" <${process.env.GMAIL_USER}>`,
@@ -34,12 +28,12 @@ export const sendEmail = async (
       html,
     });
 
-    console.log("6. Email sent successfully:", {
-      messageId: info.messageId,
-      accepted: info.accepted,
-      rejected: info.rejected,
-      response: info.response,
-    });
+    // console.log("6. Email sent successfully:", {
+    //   messageId: info.messageId,
+    //   accepted: info.accepted,
+    //   rejected: info.rejected,
+    //   response: info.response,
+    // });
 
     return info;
   } catch (error) {

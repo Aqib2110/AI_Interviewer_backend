@@ -44,8 +44,6 @@ export const uploadUserResume = async (
   }
 
   const key = `user/documents/${crypto.randomUUID()}-${fileName}`;
-  console.log(key, "key");
-
   await uploadFileToS3(key, buffer, mimetype);
 
   const resume = await db.orm.public.Resume.create({
@@ -54,7 +52,6 @@ export const uploadUserResume = async (
     fileKey: key,
     status: "PENDING",
   });
-  console.log(resume.fileUrl, "fileUrl");
 
   await ResumeQueue.add("process_Resume", {
     resumeId: resume.id,
@@ -166,7 +163,6 @@ export const getPublicReport = async (token: string) => {
     .select(
       "id",
       "title",
-      "description",
       "role",
       "compName",
       "score",

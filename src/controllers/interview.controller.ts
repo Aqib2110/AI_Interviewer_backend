@@ -175,7 +175,6 @@ export const createOrgInterview = async (
       evalCriteria,
       exprLevel
     );
-    console.log("sending email to:", email);
 
     await emailQueue.add("sendInterviewEmail", {
       email,
@@ -397,11 +396,11 @@ export const createUserInterviewMsg = async (
 export const createOrgInterviewMsg = async (
   req: Request,
   res: Response,
-  next: NextFunction,
+  next: NextFunction
 ) => {
   const { organizationId, userMsg, aiMsg, interviewId, slug, askedAt, segmentId, askedAtMs } = req.body;
 
-  if (!interviewId || !userMsg || !aiMsg || !organizationId || !slug || !askedAt || !segmentId || !askedAtMs) {
+  if (!interviewId || !organizationId || !slug || !askedAt || !segmentId || !askedAtMs) {
     return res.status(400).json({
       message: "interviewId, organizationId,role and  are messages required",
     });

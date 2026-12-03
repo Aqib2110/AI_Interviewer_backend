@@ -11,7 +11,6 @@ export const isolateTenant = async (
   const userId = req.user.id;
   // @ts-ignore
 const tenantId = req.headers["x-tenant-id"]?.toString();
-   console.log(tenantId,"tenantId from frontend");
   let tenant;
   if (!userId || !tenantId) {
     return res.status(401).json({
@@ -54,8 +53,6 @@ const tenantId = req.headers["x-tenant-id"]?.toString();
       ? JSON.parse(tenantFound).role
       : tenant?.role;
       const redisId = tenantFound ? JSON.parse(tenantFound).organizationId : null;
-      console.log(tenant?.organizationId,"db validated id ");
-     console.log(redisId,"redis validated id ");
       next();
   } catch (error) {
     next(error);

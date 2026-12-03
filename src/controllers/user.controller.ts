@@ -22,7 +22,6 @@ export const createUser = async (
 ) => {
   try {
     const { name, email, password } = req.body;
-    console.log(name,email,password,"rq.body");
     if (!name || !email || !password) {
       return res.status(400).json({
         message: "name, email and password are required",
@@ -139,7 +138,6 @@ export const switchContext = async(
     const {tenantId} = req.body;
     const userId = (req as any).user.id;
 
-    console.log(tenantId,"orgIdsssssssssssssssssssssssssss");
     if(!tenantId)
     {
     await switchContextService(userId);
@@ -256,7 +254,6 @@ export const readUserNotification = async(
 )=>{
 try {
   const {notificationIds} = req.body;
-  console.log(notificationIds,"ids")
 if (!notificationIds?.length) {
   throw new AppError("Notification IDs are required", 400);
 }

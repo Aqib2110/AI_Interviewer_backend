@@ -16,7 +16,6 @@ export const authMiddlware = (
 
     const token = authHeader.slice(7).trim();
 
-    console.log("token",token,"token")
 
     if (!token) {
       return res.status(401).json({
@@ -33,7 +32,6 @@ export const authMiddlware = (
 
     (req as any).user = authUser;
     //@ts-ignore
-    console.log(authUser,"authUsers")
     next();
   } catch (error) {
     next(error);

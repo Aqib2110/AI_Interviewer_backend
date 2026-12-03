@@ -198,7 +198,6 @@ export const getOrgDashOverview = async(
   next: NextFunction,
 )=>{
   try {
-    console.log("back reachesssssssssssssssssssssssssssssssssssssssssssssss");
     const orgId = req.params.orgId?.toString();
     if(!orgId)
     {

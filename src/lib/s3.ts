@@ -31,7 +31,6 @@ export const uploadFileToS3 = async(fileName: String, fileBuffer: Buffer, mimeTy
 }
 
 export const getFileFromS3 = async (key: string)=>{
-  console.log(key,process.env.R2_BUCKET_NAME,"key_bicket")
 const result = await s3Client.send(
     new GetObjectCommand({
       Bucket: process.env.R2_BUCKET_NAME!,
@@ -79,11 +78,6 @@ if (!UploadId) {
     throw new Error("Failed to initialize multipart upload");
   }
 
-  console.log("Multipart upload initialized:", {
-    bucket: process.env.R2_BUCKET_NAME,
-    Key: key,
-    uploadId: UploadId,
-  });
 
 
 return UploadId;

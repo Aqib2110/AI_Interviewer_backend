@@ -6,16 +6,13 @@ import {
   interviewEmailTemplate,
   sendEmail,
 } from "../lib/email.js";
-import { db } from '../prisma/db.js';
 
-console.log("Email worker file loaded");
 
 
 
 const worker = new Worker(
   "Email",
   async (job) => {
-    console.log("Email worker received job:", job.name, job.data);
 
     if (job.name === "sendInvitationEmail") {
       const { email, tokenHash } = job.data;
@@ -30,7 +27,6 @@ const worker = new Worker(
         html
       );
 
-      console.log("Invitation email sent successfully:", email);
       return;
     }
 
@@ -43,7 +39,6 @@ const worker = new Worker(
         jobRole: role,
       });
 
-      console.log("Sending interview email to:", email);
 
       await sendEmail(
         email,
@@ -51,7 +46,6 @@ const worker = new Worker(
         html
       );
 
-      console.log("Interview email sent successfully:", email);
       return;
     }
 

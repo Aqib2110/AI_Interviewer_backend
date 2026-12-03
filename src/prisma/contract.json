@@ -1844,21 +1844,6 @@
               }
             },
             "relations": {
-              "adminOf": {
-                "cardinality": "1:N",
-                "on": {
-                  "localFields": [
-                    "id"
-                  ],
-                  "targetFields": [
-                    "adminId"
-                  ]
-                },
-                "to": {
-                  "model": "Organization",
-                  "namespace": "public"
-                }
-              },
               "createdInterviews": {
                 "cardinality": "1:N",
                 "on": {
@@ -1901,6 +1886,22 @@
                 },
                 "to": {
                   "model": "Membership",
+                  "namespace": "public"
+                }
+              },
+              "organization": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "adminId"
+                  ]
+                },
+                "to": {
+                  "model": "Organization",
                   "namespace": "public"
                 }
               },
@@ -3264,22 +3265,19 @@
                   }
                 }
               ],
-              "indexes": [
-                {
-                  "columns": [
-                    "adminId"
-                  ],
-                  "name": "Organization_adminId_idx_530179db",
-                  "prefix": "Organization_adminId_idx",
-                  "unique": false
-                }
-              ],
+              "indexes": [],
               "primaryKey": {
                 "columns": [
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "adminId"
+                  ]
+                }
+              ]
             },
             "Report": {
               "columns": {
@@ -3737,7 +3735,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "8472ef1e96c51f726aef375a4fa477ba40670023eb519da5fb1242d736162869"
+    "storageHash": "368ff71ea271752b368419a78284f2c7580ac365072be993e6e7a739b999d798"
   },
   "execution": {
     "executionHash": "526fa49dc2f03c7747139b01183ec32e2c26b17269281feded45ab7ce900ee1c",
