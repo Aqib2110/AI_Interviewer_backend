@@ -826,7 +826,7 @@ export const geminiLiveSession = async (
   }
 
   const now = Date.now();
-  const expireAt = now + totalSeconds * 1000 + TOKEN_BUFFER_MS;
+  const expireAt = now + totalSeconds * 1000;
   const newSessionExpireAt = Math.min(now + NEW_SESSION_WINDOW_MS, expireAt);
 
   const geminiToken = await gemini.authTokens.create({

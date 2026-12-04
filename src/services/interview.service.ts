@@ -43,7 +43,7 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
       15,
       Math.max(1, candidateInterview.durationMinutes || 8)
     );
-    const UPLOAD_GRACE_MS = 2 * 60 * 1000;
+    const UPLOAD_GRACE_MS = 60 * 1000;
     const expiresAt = now.add({ seconds: Math.round(durationMinutes * 60) });
     await db.transaction(async (tx: any) => {
       const interview = await tx.orm.public.Interview
@@ -178,6 +178,7 @@ export const createUserInterviewSession = async (
   mimeType: string,
   deviceType: string
 ) => {
+  const UPLOAD_GRACE_MS = 60 * 1000;
   const candidateInterview = await db.orm.public.Interview.where({
     slug: slug,
     createdBy: userId,
@@ -228,8 +229,10 @@ export const createUserInterviewSession = async (
       },
       {
         jobId: `expire_interview_${candidateInterview.id}`,
-        delay: (candidateInterview.durationMinutes + 2) * 60 * 1000,
-        attempts: 3,
+         delay: Math.max(
+          0,
+          expiresAt.epochMilliseconds + UPLOAD_GRACE_MS - Date.now()
+        ),        attempts: 3,
         backoff: {
           type: "exponential",
           delay: 2000,
