@@ -379,6 +379,7 @@ export const getOrgInterviewDetails = async (
     .include("interviewcandidate", (candidate) =>
       candidate.include("resume")
     )
+    .include("user", (user) => user.select("id", "name", "email"))
     .include("Message")
     .include("Report")
     .first();
