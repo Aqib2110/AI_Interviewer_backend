@@ -28,13 +28,6 @@ export const sendEmail = async (
       html,
     });
 
-    // console.log("6. Email sent successfully:", {
-    //   messageId: info.messageId,
-    //   accepted: info.accepted,
-    //   rejected: info.rejected,
-    //   response: info.response,
-    // });
-
     return info;
   } catch (error) {
     console.error("EMAIL ERROR:", error);

@@ -50,11 +50,6 @@ async function cleanupIncompleteUploads(dryRun = true) {
       : undefined;
   } while (KeyMarker);
 
-//   console.log(
-//     dryRun
-//       ? "Dry run complete. No uploads were deleted."
-//       : `Cleanup complete. Aborted ${aborted} uploads.`
-//   );
 }
 
 cleanupIncompleteUploads(false).catch(console.error);
