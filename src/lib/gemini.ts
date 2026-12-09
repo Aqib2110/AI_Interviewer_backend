@@ -1,4 +1,4 @@
-import { GoogleGenAI, Modality } from "@google/genai";
+import { GoogleGenAI, Modality,EndSensitivity,StartSensitivity } from "@google/genai";
 import { AppError } from "../Errors/App.error.js";
 import {
   interviewTypes,
@@ -848,13 +848,22 @@ export const geminiLiveSession = async (
           },
           inputAudioTranscription: {},
           outputAudioTranscription: {},
+          // realtimeInputConfig: {
+          //   automaticActivityDetection: {
+          //     disabled: false,
+          //     silenceDurationMs: 800,
+          //     prefixPaddingMs: 20,
+          //   },
+          // },
           realtimeInputConfig: {
-            automaticActivityDetection: {
-              disabled: false,
-              silenceDurationMs: 800,
-              prefixPaddingMs: 20,
-            },
-          },
+  automaticActivityDetection: {
+    disabled: false,
+    startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+    endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+    prefixPaddingMs: 300,
+    silenceDurationMs: 2000,
+  },
+},
           systemInstruction: {
             parts: [
               {
