@@ -172,6 +172,7 @@ export const getPublicReport = async (token: string) => {
       "tenantId",
       "endedAt",
     )
+    .include("user", (user) => user.select("id", "name", "email"))
     .include("InterviewSegment")
     .include("interviewcandidate")
     .include("Message")

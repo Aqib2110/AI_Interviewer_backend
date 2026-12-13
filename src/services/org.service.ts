@@ -351,35 +351,50 @@ export const getOrgQueryData = async (q: string, tenantId: string) => {
   return { interviews, candidates }
 }
 
+
 export const getCandidateInfo = async (id: string) => {
-  const interview = await db.orm.public.Interview.where((iv) =>
-    iv.interviewcandidate.some({ id: id }),
+  const interviews = await db.orm.public.Interview.where((iv) =>
+    iv.interviewcandidate.some({ id }),
   )
     .include("interviewcandidate", (candidate) =>
       candidate.include("resume"),
-    ).include("Report")
-    .first();
+    )
+    .include("Report")
+    .all();
 
-     if (!interview) {
+  if (!interviews.length) {
     throw new AppError("Interview not found", 404);
   }
 
-  const resumeKey = interview?.interviewcandidate?.resume?.fileKey;
-  const fileUrl = resumeKey ?
-  await getSignedUrlFromS3(resumeKey) : null;
+  return Promise.all(
+    interviews.map(async (interview) => {
+      const candidate = interview.interviewcandidate;
 
-  return {
-    ...interview,
-    interviewcandidate:interview?.interviewcandidate ? {
-      ...interview.interviewcandidate,
-      resume: interview.interviewcandidate.resume ? {
-        ...interview.interviewcandidate.resume,
-        fileUrl: fileUrl,
-        fileKey: null
-      } : null,
-    } : null
-  }
+      const resumeKey = candidate?.resume?.fileKey;
+
+      const fileUrl = resumeKey
+        ? await getSignedUrlFromS3(resumeKey)
+        : null;
+
+      return {
+        ...interview,
+        interviewcandidate: candidate
+          ? {
+              ...candidate,
+              resume: candidate.resume
+                ? {
+                    ...candidate.resume,
+                    fileUrl,
+                    fileKey: null,
+                  }
+                : null,
+            }
+          : null,
+      };
+    }),
+  );
 };
+
 
 export const getOrgInvitations = async (userId: number, tenantId: string) => {
   const invitations = await db.orm.public.Organization.where({
