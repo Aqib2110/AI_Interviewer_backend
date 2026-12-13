@@ -32,13 +32,12 @@ export const sessionContext = async (
         1000 * 60 * 60 * 24 * 7,
       );
     }
-    const requestedTenantId = (req as any).user.tenantId;
+    const requestedTenantId = (req as any).user.tenantId ?? null;
 
     const currentTenantId = sessionFound
       ? JSON.parse(sessionFound).currentTenantId
       : session?.currentTenantId;
-    const redisId = sessionFound
-      ? JSON.parse(sessionFound).currentTenantId : null;
+
     if (!requestedTenantId && !currentTenantId) {
       return next();
     }

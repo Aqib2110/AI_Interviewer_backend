@@ -4,7 +4,7 @@ import { getSignedUrlFromS3, uploadFileToS3 } from "../lib/s3.js";
 import { AppError } from "../Errors/App.error.js";
 import redis from "../lib/redis.js";
 import bcrypt from "bcrypt";
-import { or } from "@prisma/orm-postgres/orm-client";
+import { or,and } from "@prisma/orm-postgres/orm-client";
 
 type UserDashOverview = {
   stats: {
@@ -258,20 +258,41 @@ export const getUserNotifications = async (
 
 
 
+
 export const readUserNotification = async (
   userId: number,
-  notificationIds: string[]
+  notificationIds: string[],
+  tenantId: string | null,
 ) => {
-  const rows = notificationIds.map((notificationId) => ({
-    notificationId,
-    userId
-  }));
+  if (!notificationIds.length) return [];
 
-  return db.orm.public.NotificationRead.createAll(rows, {
-    onConflict: "skip",
-    conflictOn: ["notificationId", "userId"],
-  });
+const notifications = await db.orm.public.Notification
+  .where((n) => n.id.in(notificationIds))
+  .select("id","targetUserId","tenantId")
+  .all();
+
+  const validIds = notifications
+    .filter(
+      (n) =>
+        n.targetUserId === userId ||
+        (n.targetUserId === null && n.tenantId === tenantId && !!tenantId)
+    )
+    .map((n) => n.id);
+
+  if (!validIds.length) return [];
+
+  return db.orm.public.NotificationRead.createAll(
+    validIds.map((notificationId) => ({
+      notificationId,
+      userId,
+    })),
+    {
+      onConflict: "skip",
+      conflictOn: ["notificationId", "userId"],
+    }
+  );
 };
+
 
 export const getUserInvitation = async (token: string) => {
   return await db.orm.public.OrgInvitation.where({

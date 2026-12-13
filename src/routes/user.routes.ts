@@ -13,6 +13,7 @@ import { createUser, uploadUserResume,getUserResume,
     readUserNotification,
   getPublicReport} from '../controllers/user.controller.js';
 import { getQueryData } from '../controllers/org.controller.js';
+import { isolateTenant } from '../middleware/tenant.middleware.js';
 
 export const upload = multer({
   storage: multer.memoryStorage(),
@@ -77,11 +78,8 @@ userRouter.post(
   "/user/notification",
   authMiddlware,
   sessionContext,
-  readUserNotification,
+  readUserNotification
 );
-
-
-
 
 userRouter.get(
   "/user/invitation/:token",

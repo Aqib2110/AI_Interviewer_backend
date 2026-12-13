@@ -258,9 +258,11 @@ if (!notificationIds?.length) {
   throw new AppError("Notification IDs are required", 400);
 }
   const userId = (req as any).user.id;
+  const tenantId = (req as any).user.tenantId ?? null;
 
 
-  await readUserNotificationService(userId,notificationIds);
+
+  await readUserNotificationService(userId,notificationIds,tenantId);
 
 res.status(200).json({
   message:"success"

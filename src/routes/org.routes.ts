@@ -19,7 +19,7 @@ import {
   resendOrgInvitation,
   getOrgMembers
 } from "../controllers/org.controller.js";
-import { getUserNotifications } from "../controllers/user.controller.js";
+import { getUserNotifications, readUserNotification } from "../controllers/user.controller.js";
 
 export const orgRouter = Router();
 
@@ -41,6 +41,14 @@ orgRouter.post(
   sessionContext,
   authorize("HR","ADMIN"),
   resendOrgInvitation,
+);
+
+orgRouter.post(
+  "/organization/notification",
+  authMiddlware,
+  isolateTenant,
+  sessionContext,
+  readUserNotification,
 );
 
 orgRouter.post(
