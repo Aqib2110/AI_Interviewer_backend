@@ -190,7 +190,7 @@ export const getPublicReport = async(
     const token = req?.params?.token?.toString();
      if(!token)
      {
-      throw new AppError("token is required",401);
+      throw new AppError("token is required",400);
      }
 
   const report = await getPublicReportService(token);
@@ -234,7 +234,7 @@ try {
   const token = req?.params?.token?.toString();
    if(!token)
    {
-    throw new AppError("token is required",401);
+    throw new AppError("token is required",400);
    }
 
 const invitation = await getUserInvitationService(token);

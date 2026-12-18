@@ -180,7 +180,7 @@ export const orgInvitationAccept = async (
   const now = Temporal.Now.instant();
 
   if (Temporal.Instant.compare(now, invitation.expiresAt) > 0) {
-    throw new AppError("invitation expired", 401);
+    throw new AppError("invitation expired", 410);
   }
 
   if (invitation.status === "ACCEPTED") {

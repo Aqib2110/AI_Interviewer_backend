@@ -68,7 +68,7 @@ export const orgInvitationAccept = async (
   const { tokenHash } = req.body;
 
   if (!tokenHash) {
-    throw new AppError("tokenHash is required", 401);
+    throw new AppError("tokenHash is required", 400);
   }
   const userId = (req as any).user.id;
   const email = (req as any).user.email;
@@ -115,7 +115,7 @@ export const updateOrgMemberRole = async (
   const { memberId, role } = req.body;
 
   if (!memberId || !role) {
-    throw new AppError("memberId and role are required", 401);
+    throw new AppError("memberId and role are required", 400);
   }
 
   try {
@@ -142,7 +142,7 @@ export const deleteOrgMemberRole = async (
   const userId  = (req as any).user.id;
 
   if (!memberId ) {
-    throw new AppError("memberId is required", 401);
+    throw new AppError("memberId is required", 400);
   }
 
   try {
@@ -201,13 +201,13 @@ export const getOrgDashOverview = async(
     const orgId = req.params.orgId?.toString();
     if(!orgId)
     {
-      throw new AppError("orgId is required",401);
+      throw new AppError("orgId is required",400);
     }
     const currtenantId = (req as any).user.tenantId;
 
     if(orgId !== currtenantId)
     {
-      throw new AppError("switch to the correct tenant",401);
+      throw new AppError("switch to the correct tenant",403);
     }
 
     const {stats,interviews} = await getOrgDashOverviewService(currtenantId);
@@ -231,7 +231,7 @@ export const getCandidateInfo = async(
 
   if(!id)
   {
-    throw new AppError("id is required",403);
+    throw new AppError("id is required",400);
   }
 
   const candidate = await getCandidateInfoService(id);

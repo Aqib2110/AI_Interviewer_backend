@@ -23,7 +23,7 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
   }
 
   if (!candidateInterview.skills?.length) {
-    throw new AppError("skills are required", 401);
+    throw new AppError("skills are required", 400);
   }
 
   if (candidateInterview.status === "COMPELETED") {
@@ -154,7 +154,7 @@ export const interviewSegmentComplete = async (uploadId: string, segmentId: stri
     uploadId
   }).first();
   if (!interviewSegment) {
-    throw new AppError("interview segment not found", 403)
+    throw new AppError("interview segment not found", 404)
   }
 
   const videoKey = interviewSegment?.videoKey;
@@ -190,7 +190,7 @@ export const createUserInterviewSession = async (
   }
 
   if (!candidateInterview?.skills?.length) {
-    throw new AppError("skills are required", 401);
+    throw new AppError("skills are required", 400);
   }
 
   if (candidateInterview.status === "COMPELETED") {
@@ -532,7 +532,7 @@ export const createOrgCandidate = async (
     .include("interviewcandidate")
     .first();
   if (!interview) {
-    throw new AppError("interview not found", 403);
+    throw new AppError("interview not found", 404);
   }
   if (!interview.tenantId) {
     throw new AppError("interview doesn't belong to any organization", 403);
@@ -609,7 +609,7 @@ export const createInterviewUpload = async (interviewId: string, segmentId: stri
   }).first();
 
   if (!segment) {
-    throw new AppError("segment not found", 401)
+    throw new AppError("segment not found", 404)
   }
 
   if (segment.uploadId) {
@@ -622,10 +622,10 @@ export const createInterviewUpload = async (interviewId: string, segmentId: stri
 
   if (!interview?.startedAt || interview.endedAt || (interview.expiresAt &&
     Date.now() >= interview.expiresAt.epochMilliseconds)) {
-    throw new AppError("Interview is not active", 403);
+    throw new AppError("Interview is not active", 409);
   }
   if (!segment.videoKey) {
-    throw new AppError("Segment video key not found", 400);
+    throw new AppError("Segment video key not found", 404);
   }
   const uploadId = await createMultipartUpload(segment?.videoKey);
 
@@ -721,7 +721,7 @@ export const createOrgInterviewMsg = async (
       !interview.startedAt || interview.endedAt || (interview.expiresAt &&
         Date.now() >= interview.expiresAt.epochMilliseconds)
     ) {
-      throw new AppError("interview is not active", 403);
+      throw new AppError("interview is not active", 409);
     }
 
     cachedInterview = JSON.stringify({

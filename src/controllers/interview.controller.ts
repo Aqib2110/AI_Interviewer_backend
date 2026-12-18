@@ -93,7 +93,7 @@ export const createUserInterviewSession = async (
     const { slug, recordingMode, mimeType, deviceType } = req.body;
 
     if (!slug || !recordingMode || !mimeType || !deviceType) {
-      return res.status(401).json({
+      return res.status(400).json({
         message: "interview slug,recording,mime and device type are required",
       });
     }
@@ -118,7 +118,7 @@ export const createOrgInterview = async (
   const evalCriteria: EvalutionCriteria[] = evalutionCriteria;
   const exprLevel: experienceLevelTypes = experienceLevel;
   if (!title || !email || !description || !skills || !compName || !role || !durationMinutes || !evalutionCriteria.length || !interviewType || !experienceLevel) {
-    return res.status(401).json({
+    return res.status(400).json({
       message: "title,email, description,skills,interviewType,experienceLevel and evalutionCriteria are required",
     });
   }
@@ -225,7 +225,7 @@ export const getOrgInterviewDetails = async (
   const slug = req.params.slug?.toString();
 
   if (!slug) {
-    return res.status(401).json({
+    return res.status(400).json({
       message: "slug is required",
     });
   }
@@ -254,7 +254,7 @@ export const createUserInterview = async (
   const evalCriteria: EvalutionCriteria[] = evalutionCriteria;
   const exprLevel: experienceLevelTypes = experienceLevel;
   if (!title || !description || !skills || !compName || !role || !durationMinutes || !evalutionCriteria.length || !interviewType || !experienceLevel) {
-    return res.status(401).json({
+    return res.status(400).json({
       message: "title, description,skills,interviewType,experienceLevel and evalutionCriteria are required",
     });
   }
@@ -346,7 +346,9 @@ export const getUserInterviewDetails = async (
   try {
     const { slug } = req.params;
     if (!slug) {
-      throw new AppError("slug is required", 401);
+      return res.status(400).json({
+        message: "slug is required",
+      });
     }
     const candidate = await getUserInterviewDetailsService(
       (req as any).user.id,
@@ -434,7 +436,7 @@ export const createInterviewUpload = async (
     const { interviewId, segmentId } = req.body;
 
     if (!interviewId || !segmentId) {
-      return res.status(403).json({
+      return res.status(400).json({
         message: "interviewId and segmentid is required",
       });
     }
@@ -461,7 +463,7 @@ export const interviewSegmentComplete = async (
 
 
     if (!uploadId || !segmentId) {
-      throw new AppError("uploadId and segmentId is required", 401);
+      throw new AppError("uploadId and segmentId is required", 400);
     }
 
     await interviewSegmentCompleteService(uploadId, segmentId);
@@ -485,7 +487,7 @@ export const getInterviewVideoSignedUrls = async (
     const { interviewId, uploadId, segmentId } = req.body;
 
     if (!interviewId || !uploadId) {
-      return res.status(403).json({
+      return res.status(400).json({
         message: "interviewId and uploadId is required",
       });
     }
@@ -496,7 +498,7 @@ export const getInterviewVideoSignedUrls = async (
     }).first();
 
     if (!segment) {
-      throw new AppError("segment not found", 401)
+      throw new AppError("segment not found", 400)
     }
 
     const interview = await db.orm.public.Interview.where({
@@ -504,14 +506,14 @@ export const getInterviewVideoSignedUrls = async (
     }).first();
 
     if (!interview) {
-      throw new AppError("interview not found", 401)
+      throw new AppError("interview not found", 400)
     }
 
     if (
       !interview.startedAt || interview.endedAt || (interview.expiresAt &&
         Date.now() >= interview.expiresAt.epochMilliseconds)
     ) {
-      throw new AppError("interview is not active", 403);
+      throw new AppError("interview is not active", 400);
     }
 
     const {
