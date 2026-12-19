@@ -52,7 +52,6 @@ const tenantId = req.headers["x-tenant-id"]?.toString();
     (req as any).user.role = tenantFound
       ? JSON.parse(tenantFound).role
       : tenant?.role;
-      const redisId = tenantFound ? JSON.parse(tenantFound).organizationId : null;
       next();
   } catch (error) {
     next(error);
