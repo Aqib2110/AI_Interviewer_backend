@@ -239,7 +239,7 @@ export const updateOrgMemberRole = async (
   role: any,
   tenantId: string,
 ) => {
-  return await db.transaction(async (tx: any) => {
+  const member =  await db.transaction(async (tx: any) => {
     const updatedMembership = await tx.orm.public.Membership
       .where({
         userId: memberId,
@@ -254,6 +254,10 @@ export const updateOrgMemberRole = async (
       throw new AppError("Organization member not found", 404);
     }
 
+    const session = await tx.orm.public.Session.where({
+      userId: memberId
+    }).first();
+
     await tx.orm.public.Notification.create({
       targetUserId: memberId,
       tenantId,
@@ -261,9 +265,20 @@ export const updateOrgMemberRole = async (
       message: `${updatedMembership.user?.name ?? "Member"}'s role has been updated to ${role}`,
     });
 
-    return updatedMembership;
+    return {updatedMembership, session};
   });
+
+
+   await redis.del(`tenant:${member.updatedMembership.userId}:${member.updatedMembership.organizationId}`);
+
+  if (member?.session?.id) {
+    await redis.del(`session:${member.session.id}`);
+  }
+
+  return member?.updatedMembership;
 };
+
+
 
 export const deleteOrgMemberRole = async (
   memberId: number,
@@ -352,10 +367,14 @@ export const getOrgQueryData = async (q: string, tenantId: string) => {
 }
 
 
-export const getCandidateInfo = async (id: string) => {
-  const interviews = await db.orm.public.Interview.where((iv) =>
-    iv.interviewcandidate.some({ id }),
-  )
+export const getCandidateInfo = async (id: string, tenantId: string) => {
+  const interviews = await db.orm.public.Interview
+    .where((iv) =>
+      and(
+        iv.tenantId.eq(tenantId),
+        iv.interviewcandidate.some({ id }),
+      ),
+    )
     .include("interviewcandidate", (candidate) =>
       candidate.include("resume"),
     )
@@ -369,7 +388,6 @@ export const getCandidateInfo = async (id: string) => {
   return Promise.all(
     interviews.map(async (interview) => {
       const candidate = interview.interviewcandidate;
-
       const resumeKey = candidate?.resume?.fileKey;
 
       const fileUrl = resumeKey

@@ -647,7 +647,7 @@ export const createUserInterviewMsg = async (
   aiMsg: string,
   askedAt: Date,
   segmentId: string,
-  askedAtMs: number
+  askedAtMs: number,
 ) => {
   const cacheKey = `interview:${interviewId}`;
 
@@ -664,9 +664,11 @@ export const createUserInterviewMsg = async (
     }
 
     interview = JSON.stringify({
-      slug: interviewRecord.slug,
       interviewId: interviewRecord.id,
       createdBy: interviewRecord.createdBy,
+      startedAt: interviewRecord.startedAt?.epochMilliseconds ?? null,
+      endedAt: interviewRecord.endedAt?.epochMilliseconds ?? null,
+      expiresAt: interviewRecord.expiresAt?.epochMilliseconds ?? null,
     });
 
     await redis.set(cacheKey, interview, "PX", 5 * 60 * 1000);
@@ -681,6 +683,16 @@ export const createUserInterviewMsg = async (
     throw new AppError("unauthorized interview access", 403);
   }
 
+  const now = Date.now();
+
+  if (
+    !cachedInterview.startedAt ||
+    cachedInterview.endedAt ||
+    (cachedInterview.expiresAt && now >= cachedInterview.expiresAt)
+  ) {
+    throw new AppError("interview is not active", 409);
+  }
+
   return db.orm.public.Message.create({
     senderId,
     interviewId,
@@ -688,19 +700,19 @@ export const createUserInterviewMsg = async (
     aiMsg,
     askedAt: Temporal.Instant.from(askedAt),
     askedAtMs,
-    segmentId
+    segmentId,
   });
 };
 
 export const createOrgInterviewMsg = async (
   interviewId: string,
   slug: string,
-  userMsg: string='-',
-  aiMsg: string="-",
+  userMsg: string = "-",
+  aiMsg: string = "-",
   organizationId: string,
   askedAt: Date,
   segmentId: string,
-  askedAtMs: number
+  askedAtMs: number,
 ) => {
   const cacheKey = `interview:${organizationId}:${interviewId}`;
 
@@ -717,25 +729,16 @@ export const createOrgInterviewMsg = async (
       throw new AppError("interview not found", 404);
     }
 
-    if (
-      !interview.startedAt || interview.endedAt || (interview.expiresAt &&
-        Date.now() >= interview.expiresAt.epochMilliseconds)
-    ) {
-      throw new AppError("interview is not active", 409);
-    }
-
     cachedInterview = JSON.stringify({
       interviewId: interview.id,
       slug: interview.slug,
       organizationId: interview.tenantId,
+      startedAt: interview.startedAt?.epochMilliseconds ?? null,
+      endedAt: interview.endedAt?.epochMilliseconds ?? null,
+      expiresAt: interview.expiresAt?.epochMilliseconds ?? null,
     });
 
-    await redis.set(
-      cacheKey,
-      cachedInterview,
-      "PX",
-      5 * 60 * 1000,
-    );
+    await redis.set(cacheKey, cachedInterview, "PX", 5 * 60 * 1000);
   }
 
   const interview = JSON.parse(cachedInterview);
@@ -748,6 +751,16 @@ export const createOrgInterviewMsg = async (
     throw new AppError("unauthorized interview access", 403);
   }
 
+  const now = Date.now();
+
+  if (
+    !interview.startedAt ||
+    interview.endedAt ||
+    (interview.expiresAt && now >= interview.expiresAt)
+  ) {
+    throw new AppError("interview is not active", 409);
+  }
+
   return db.orm.public.Message.create({
     interviewId,
     userMsg,
@@ -755,6 +768,6 @@ export const createOrgInterviewMsg = async (
     organizationId,
     askedAt: Temporal.Instant.from(askedAt),
     askedAtMs,
-    segmentId
+    segmentId,
   });
 };

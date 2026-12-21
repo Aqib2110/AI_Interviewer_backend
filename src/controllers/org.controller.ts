@@ -228,13 +228,14 @@ export const getCandidateInfo = async(
 )=>{
  try {
    const id = req.params.id?.toString();
+   const tenantId = (req as any).user.tenantId;
 
   if(!id)
   {
     throw new AppError("id is required",400);
   }
 
-  const candidate = await getCandidateInfoService(id);
+  const candidate = await getCandidateInfoService(id,tenantId);
 
   return res.status(200).json({
     candidate

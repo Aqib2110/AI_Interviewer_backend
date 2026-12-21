@@ -30,7 +30,7 @@ orgRouter.post(
   authMiddlware,
   isolateTenant,
   sessionContext,
-  authorize("HR","ADMIN"),
+  authorize("ADMIN"),
   createOrgInvitation,
 );
 
@@ -39,7 +39,7 @@ orgRouter.post(
   authMiddlware,
   isolateTenant,
   sessionContext,
-  authorize("HR","ADMIN"),
+  authorize("ADMIN"),
   resendOrgInvitation,
 );
 

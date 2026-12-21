@@ -2,6 +2,7 @@ import { db } from "../prisma/db.js";
 import { AppError } from "../Errors/App.error.js";
 import { generateAccessToken, generateRefreshToken } from "../lib/tokens.js";
 import jwt from "jsonwebtoken";
+import redis from "../lib/redis.js";
 import bcrypt from "bcrypt";
 
 export const loginService = async (email: string, password: string) => {
@@ -56,9 +57,11 @@ const user = await db.orm.public.User.where({ email })
 };
 
 export const logoutService = async (userId: number) => {
-  return await db.orm.public.Session.where({
+const session = await db.orm.public.Session.where({
     userId,
   }).delete();
+
+  await redis.del(`session:${session?.id}`);
 };
 
 export const refreshTokenService = async (refreshToken: string) => {
