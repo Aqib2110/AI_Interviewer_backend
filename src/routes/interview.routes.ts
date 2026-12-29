@@ -3,38 +3,25 @@ import { isolateTenant } from "../middleware/tenant.middleware.js";
 import { authorize } from "../middleware/authorize.middleware.js";
 import { sessionContext } from "../middleware/session.middleware.js";
 import { authMiddlware } from "../middleware/auth.middleware.js";
-
-import {
-  createOrgInterviewSession,
-  createUserInterviewSession,
-  createUserInterview,
-  createOrgInterview,
-  createSessionResumptionUpdate,
-  getOrgInterviewDetails,
-  getOrgInterviews,
-  getUserInterviews,
-  getUserInterviewDetails,
-  interviewSegmentComplete,
-  createUserInterviewMsg,
-  createOrgInterviewMsg,
-  createInterviewUpload,
-  getInterviewVideoSignedUrls,
-  createOrgCandidate
-} from "../controllers/interview.controller.js";
+import {validate} from "../middleware/validate.middleware.js";
+import * as interviewController from "../controllers/interview.controller.js";
+import * as schemas from "../schemas/interview.schema.js"
 import { upload } from "./user.routes.js";
 
 export const interview = Router();
 
 interview.post(
   "/organization/interview/session",
-  createOrgInterviewSession,
+  validate(schemas.createOrgInterviewSessionSchema),
+  interviewController.createOrgInterviewSession,
 );
 
 interview.post(
   "/user/interview/session",
   authMiddlware,
   sessionContext,
-  createUserInterviewSession,
+  validate(schemas.createUserInterviewSessionSchema),
+  interviewController.createUserInterviewSession,
 );
 
 interview.post(
@@ -43,7 +30,8 @@ interview.post(
   isolateTenant,
   sessionContext,
   authorize("ADMIN", "HR"),
-  createOrgInterview,
+  validate(schemas.createOrgInterviewSchema),
+  interviewController.createOrgInterview,
 );
 
 interview.get(
@@ -52,7 +40,7 @@ interview.get(
   isolateTenant,
   sessionContext,
   authorize("ADMIN", "HR", "VIEWER"),
-  getOrgInterviews,
+  interviewController.getOrgInterviews,
 );
 
 interview.get(
@@ -61,21 +49,23 @@ interview.get(
   isolateTenant,
   sessionContext,
   authorize("ADMIN", "HR", "VIEWER"),
-  getOrgInterviewDetails,
+  validate(schemas.getOrgInterviewDetailsSchema, "params"),
+  interviewController.getOrgInterviewDetails,
 );
 
 interview.post(
   "/user/interview",
   authMiddlware,
   sessionContext,
-  createUserInterview,
+  validate(schemas.createUserInterviewSchema),
+  interviewController.createUserInterview,
 );
 
 interview.get(
   "/user/interviews",
   authMiddlware,
   sessionContext,
-  getUserInterviews,
+  interviewController.getUserInterviews,
 );
 
 
@@ -83,34 +73,49 @@ interview.get(
   "/user/interview/:slug",
   authMiddlware,
   sessionContext,
-  getUserInterviewDetails,
+  validate(schemas.getUserInterviewDetailsSchema, "params"),
+  interviewController.getUserInterviewDetails,
 );
 
 interview.post(
   "/user/interview/message",
   authMiddlware,
   sessionContext,
-  createUserInterviewMsg,
+  validate(schemas.createUserInterviewMsgSchema),
+  interviewController.createUserInterviewMsg,
 );
 
-interview.post("/organization/interview/message", createOrgInterviewMsg);
+interview.post("/organization/interview/message", 
+   validate(schemas.createOrgInterviewMsgSchema), interviewController.createOrgInterviewMsg);
 
 interview.post("/organization/interview/candidate",
    upload.single("file"),
-   createOrgCandidate);
+   validate(schemas.uploadedFileSchema,"file"),
+   validate(schemas.createOrgCandidateSchema),
+   interviewController.createOrgCandidate);
 
 
-interview.post("/interview/upload/start", createInterviewUpload);
+interview.post("/interview/upload/start",
+  validate(schemas.createInterviewUploadSchema),
+   interviewController.createInterviewUpload);
 
-interview.post("/interview/video/sign-url", getInterviewVideoSignedUrls);
+interview.post("/interview/video/sign-url",
+   validate(schemas.getInterviewVideoSignedUrlsSchema),
+   interviewController.getInterviewVideoSignedUrls);
 
 
-interview.post("/interview/segments/:segmentId/complete", interviewSegmentComplete);
+interview.post("/interview/segments/:segmentId/complete", 
+  validate(schemas.interviewSegmentParamsSchema, "params"),
+  validate(schemas.interviewSegmentCompleteSchema),
+ interviewController.interviewSegmentComplete);
 
 
 
 
-interview.patch("/interview/:interviewId/session-resumption", createSessionResumptionUpdate);
+interview.patch("/interview/:interviewId/session-resumption",
+   validate(schemas.interviewParamsSchema, "params"),
+   validate(schemas.createSessionResumptionUpdateSchema),
+   interviewController.createSessionResumptionUpdate);
 
 
 

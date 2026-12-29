@@ -95,31 +95,38 @@ npm install
 Create a `.env` file in the project root:
 
 ```env
-# Database and cache
-DATABASE_URL=
-REDIS_URL=
+# Database and Redis
+DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/DATABASE"
+REDIS_URL="redis://localhost:6379"
 
-# Authentication
-JWT_ACCESS_SECRET=
-JWT_REFRESH_SECRET=
+# Authentication: use long, random, separate secrets
+JWT_ACCESS_SECRET="your-access-token-secret"
+JWT_REFRESH_SECRET="your-refresh-token-secret"
 
-# Frontend
-FRONTEND_URL=
+# Frontend origin(s); separate multiple origins with commas
+FRONTEND_URL="http://localhost:3000"
 
-# Google Gemini
-GEMINI_API_KEY=
-GEMINI_EVALUATION_MODEL=
+# Google Gemini (required)
+GEMINI_API_KEY="your-gemini-api-key"
+GEMINI_EVALUATION_MODEL="your-gemini-evaluation-model"
+GEMINI_LIVE_VOICE_MODEL=""
+GEMINI_EVALUATION_FALLBACK_MODELS=""
 
-# Cloudflare R2
-R2_ENDPOINT=
-R2_ACCESS_KEY_ID=
-R2_SECRET_ACCESS_KEY=
-R2_BUCKET_NAME=
+# Cloudflare R2 (required for resume and recording storage)
+R2_ENDPOINT="https://YOUR_ACCOUNT_ID.r2.cloudflarestorage.com"
+R2_ACCESS_KEY_ID="your-r2-access-key-id"
+R2_SECRET_ACCESS_KEY="your-r2-secret-access-key"
+R2_BUCKET_NAME="your-r2-bucket-name"
 
-# Email
-GMAIL_USER=
-GMAIL_APP_PASSWORD=
+# Email (optional; required to send invitation and interview emails)
+GMAIL_USER="you@example.com"
+GMAIL_APP_PASSWORD="your-gmail-app-password"
+
+# Optional integrations/runtime settings
+NODE_ENV="development"
 ```
+
+`GEMINI_EVALUATION_FALLBACK_MODELS` accepts a comma-separated list of fallback model names. `FRONTEND_URL` is used for origin validation and links in email. Set `NODE_ENV` to `production` when deploying. 
 
 > [!WARNING]
 > Keep all credentials private and never commit your `.env` file.

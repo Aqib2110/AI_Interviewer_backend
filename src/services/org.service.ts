@@ -238,6 +238,7 @@ export const updateOrgMemberRole = async (
   memberId: number,
   role: any,
   tenantId: string,
+  userId: number
 ) => {
   const member =  await db.transaction(async (tx: any) => {
     const updatedMembership = await tx.orm.public.Membership
@@ -260,6 +261,7 @@ export const updateOrgMemberRole = async (
 
     await tx.orm.public.Notification.create({
       targetUserId: memberId,
+      actorId: userId,
       tenantId,
       type: "ROLE_UPDATE",
       message: `${updatedMembership.user?.name ?? "Member"}'s role has been updated to ${role}`,

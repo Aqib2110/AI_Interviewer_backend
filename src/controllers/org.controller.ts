@@ -1,31 +1,18 @@
 import { Request, Response, NextFunction } from "express";
-import {
-  createOrganization as createOrganizationService,
-  createOrgInvitation as createOrgInvitationService,
-  orgInvitationAccept as orgInvitationAcceptService,
-  deleteOrgMemberRole as deleteOrgMemberRoleService,
-  updateOrgMemberRole as updateOrgMemberRoleService,
-  getOrgDashOverview as getOrgDashOverviewService,
-  getOrgCandidates as getOrgCandidatesService,
-  getCandidateInfo as getCandidateInfoService,
-  getOrgMembers as getOrgMembersService,
-  getOrgInvitations as getOrgInvitationsService,
-  getOrgQueryData as getOrgQueryDataService,
-  resendOrgInvitation as resendOrgInvitationService
-} from "../services/org.service.js";
-import { getUserQueryData as getUserQueryDataService } 
-from "../services/user.service.js";
+import * as orgService from "../services/org.service.js";
+import { getUserQueryData } from "../services/user.service.js";
 import { AppError } from "../Errors/App.error.js";
+import type * as types from "../types/org.types.js";
 
 export const createOrganization = async (
-  req: Request,
+  req: Request<{}, {}, types.createOrganizationSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { name, email, password, orgName } = req.body;
 
   try {
-    await createOrganizationService(name, email, password, orgName);
+    await orgService.createOrganization(name, email, password, orgName);
 
     return res.status(200).json({
       message: "account created successfully",
@@ -35,18 +22,18 @@ export const createOrganization = async (
   }
 };
 
-
 export const createOrgInvitation = async (
-  req: Request,
+  req: Request<{}, {}, types.createOrgInvitationSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { email, role } = req.body;
+
   try {
-    await createOrgInvitationService(
+    await orgService.createOrgInvitation(
       email,
-      (req as any).user.tenantId,
-      (req as any).user.id,
+      req.user!.tenantId!,
+      req.user!.id,
       role,
     );
 
@@ -58,27 +45,23 @@ export const createOrgInvitation = async (
   }
 };
 
-
-
 export const orgInvitationAccept = async (
-  req: Request,
+  req: Request<{}, {}, types.orgInvitationAcceptSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { tokenHash } = req.body;
 
-  if (!tokenHash) {
-    throw new AppError("tokenHash is required", 400);
-  }
-  const userId = (req as any).user.id;
-  const email = (req as any).user.email;
   try {
-  const membership = await orgInvitationAcceptService(userId, email, tokenHash);
+    const membership = await orgService.orgInvitationAccept(
+      req.user!.id,
+      req.user!.email,
+      tokenHash,
+    );
 
     return res.status(201).json({
       message: "invitation accepted",
-      membership
-
+      membership,
     });
   } catch (error) {
     next(error);
@@ -86,21 +69,22 @@ export const orgInvitationAccept = async (
 };
 
 export const resendOrgInvitation = async (
-  req: Request,
+  req: Request<{}, {}, types.resendOrgInvitationSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { invitationId } = req.body;
+
   try {
-  const invitation = await resendOrgInvitationService(
+    const invitation = await orgService.resendOrgInvitation(
       invitationId,
-      (req as any).user.tenantId,
-      (req as any).user.id
+      req.user!.tenantId!,
+      req.user!.id,
     );
 
     return res.status(200).json({
       message: "Invitation resent successfully",
-      invitation
+      invitation,
     });
   } catch (error) {
     next(error);
@@ -108,21 +92,18 @@ export const resendOrgInvitation = async (
 };
 
 export const updateOrgMemberRole = async (
-  req: Request,
+  req: Request<{}, {}, types.updateOrgMemberRoleSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { memberId, role } = req.body;
 
-  if (!memberId || !role) {
-    throw new AppError("memberId and role are required", 400);
-  }
-
   try {
-    await updateOrgMemberRoleService(
+    await orgService.updateOrgMemberRole(
       memberId,
       role,
-      (req as any).user.tenantId,
+      req.user!.tenantId!,
+      req.user!.id,
     );
 
     return res.status(200).json({
@@ -134,22 +115,17 @@ export const updateOrgMemberRole = async (
 };
 
 export const deleteOrgMemberRole = async (
-  req: Request,
+  req: Request<{}, {}, types.deleteOrgMemberRoleSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { memberId } = req.body;
-  const userId  = (req as any).user.id;
-
-  if (!memberId ) {
-    throw new AppError("memberId is required", 400);
-  }
 
   try {
-    await deleteOrgMemberRoleService(
+    await orgService.deleteOrgMemberRole(
       memberId,
-      (req as any).user.tenantId,
-      userId
+      req.user!.tenantId!,
+      req.user!.id,
     );
 
     return res.status(200).json({
@@ -160,148 +136,125 @@ export const deleteOrgMemberRole = async (
   }
 };
 
-
-export const getQueryData = async(
-   req: Request,
+export const getQueryData = async (
+  req: Request<{}, {}, {}, types.getQueryDataSchema>,
   res: Response,
   next: NextFunction,
-)=>{
+) => {
   try {
-    let result;
     const q = req.query.q?.toString();
-    const tenantId = (req as any).user.tenantId;
-    const userId = (req as any).user.id;
-    if(!q)
-    {
-      throw new AppError("query is required",400);
-    }
-    if(!tenantId)
-    {
-     result = await getUserQueryDataService(q,userId)
-    }
-    else{
-        result = await getOrgQueryDataService(q,tenantId);
+    const tenantId = req.user!.tenantId;
+    const userEmail = req.user!.email;
+    const userId = req.user!.id;
+
+    if (!q) {
+      throw new AppError("query is required", 400);
     }
 
+    const result = tenantId
+      ? await orgService.getOrgQueryData(q, tenantId)
+      : await getUserQueryData(q, userId,userEmail);
+
     return res.status(200).json({
-      result
-    })
-    
+      result,
+    });
   } catch (error) {
     next(error);
   }
-}
+};
 
-export const getOrgDashOverview = async(
-   req: Request,
+export const getOrgDashOverview = async (
+  req: Request<types.getOrgDashOverviewSchema>,
   res: Response,
   next: NextFunction,
-)=>{
+) => {
   try {
-    const orgId = req.params.orgId?.toString();
-    if(!orgId)
-    {
-      throw new AppError("orgId is required",400);
-    }
-    const currtenantId = (req as any).user.tenantId;
+    const { orgId } = req.params;
+    const tenantId = req.user!.tenantId;
 
-    if(orgId !== currtenantId)
-    {
-      throw new AppError("switch to the correct tenant",403);
+    if (orgId !== tenantId) {
+      throw new AppError("switch to the correct tenant", 403);
     }
 
-    const {stats,interviews} = await getOrgDashOverviewService(currtenantId);
+    const { stats, interviews } = await orgService.getOrgDashOverview(tenantId);
 
     return res.status(200).json({
-    stats,interviews
-    })
+      stats,
+      interviews,
+    });
   } catch (error) {
     next(error);
   }
-}
+};
 
-
-export const getCandidateInfo = async(
-    req: Request,
+export const getCandidateInfo = async (
+  req: Request<types.getCandidateInfoSchema>,
   res: Response,
   next: NextFunction,
-)=>{
- try {
-   const id = req.params.id?.toString();
-   const tenantId = (req as any).user.tenantId;
+) => {
+  try {
+    const { id } = req.params;
 
-  if(!id)
-  {
-    throw new AppError("id is required",400);
-  }
-
-  const candidate = await getCandidateInfoService(id,tenantId);
-
-  return res.status(200).json({
-    candidate
-  })
- } catch (error) {
-    next(error)
- }
-
-}
-
-
-export const getOrgInvitations = async(
-    req: Request,
-  res: Response,
-  next: NextFunction,
-)=>{
- try {
-
-const userId = (req as any).user.id;
-const tenantId = (req as any).user.tenantId;
- const invitations = await getOrgInvitationsService(userId,tenantId);
+    const candidate = await orgService.getCandidateInfo(id, req.user!.tenantId!);
 
     return res.status(200).json({
-     invitations
-    })
+      candidate,
+    });
   } catch (error) {
     next(error);
   }
-}
+};
 
-export const getOrgMembers = async(
-    req: Request,
+export const getOrgInvitations = async (
+  req: Request,
   res: Response,
   next: NextFunction,
-)=>{
- try {
-    const tenantId = (req as any).user.tenantId;
-
- const members = await getOrgMembersService(tenantId,(req as any).user.id);
+) => {
+  try {
+    const invitations = await orgService.getOrgInvitations(
+      req.user!.id,
+      req.user!.tenantId!,
+    );
 
     return res.status(200).json({
-     members
-    })
+      invitations,
+    });
   } catch (error) {
     next(error);
   }
-}
+};
 
-
-
-
-
-export const getOrgCandidates = async(
-   req: Request,
+export const getOrgMembers = async (
+  req: Request,
   res: Response,
   next: NextFunction,
-)=>{
- try {
-    const tenantId = (req as any).user.tenantId;
-
- const candidates = await getOrgCandidatesService(tenantId);
+) => {
+  try {
+    const members = await orgService.getOrgMembers(
+      req.user!.tenantId!,
+      req.user!.id,
+    );
 
     return res.status(200).json({
-     candidates
-    })
+      members,
+    });
   } catch (error) {
     next(error);
   }
-}
+};
+
+export const getOrgCandidates = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const candidates = await orgService.getOrgCandidates(req.user!.tenantId!);
+
+    return res.status(200).json({
+      candidates,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

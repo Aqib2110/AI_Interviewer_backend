@@ -7,9 +7,7 @@ export const isolateTenant = async (
   res: Response,
   next: NextFunction,
 ) => {
-  // @ts-ignore
-  const userId = req.user.id;
-  // @ts-ignore
+  const userId = req.user!.id;
 const tenantId = req.headers["x-tenant-id"]?.toString();
   let tenant;
   if (!userId || !tenantId) {
@@ -39,17 +37,22 @@ const tenantId = req.headers["x-tenant-id"]?.toString();
           userId: tenant.userId,
           organizationId: tenant.organizationId,
           role: tenant.role,
+          createdAt: tenant.createdAt
         }),
         "PX",
         1000 * 60 * 60 * 24 * 7,
       );
     }
 
-    (req as any).user.tenantId = tenantFound
+    req.user!.tenantId! = tenantFound
       ? JSON.parse(tenantFound).organizationId
       : tenant?.organizationId;
 
-    (req as any).user.role = tenantFound
+    req.user!.membershipCreatedAt! = tenantFound
+      ? JSON.parse(tenantFound).createdAt
+      : tenant?.createdAt;
+
+    req.user!.role! = tenantFound
       ? JSON.parse(tenantFound).role
       : tenant?.role;
       next();

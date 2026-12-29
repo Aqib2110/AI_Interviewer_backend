@@ -25,13 +25,12 @@ export const authMiddlware = (
 
     const authUser = jwt.verify(token, process.env.JWT_ACCESS_SECRET!) as {
       id: number;
-      sessionId: string;
+      sessionId: number;
       name: string;
       email: string;
     };
 
-    (req as any).user = authUser;
-    //@ts-ignore
+    req.user = authUser;
     next();
   } catch (error) {
     next(error);

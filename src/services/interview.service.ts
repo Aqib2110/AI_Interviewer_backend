@@ -9,8 +9,10 @@ import { or, and } from "@prisma/orm-postgres/orm-client";
 import { createMultipartUpload } from "../lib/s3.js";
 import { EvalutionCriteria, experienceLevelTypes, interviewTypes } from '../controllers/interview.controller.js'
 import { interviewRemainingTime } from "../lib/Time.js";
+import type * as types from "../types/interview.types.js";
 import { JsonValue } from "@prisma/orm-postgres/target/codec-types";
 import { randomUUID } from "node:crypto";
+
 export const createOrgInterviewSession = async (slug: string, recordingMode: string, mimeType: string, deviceType: string) => {
   const candidateInterview = await db.orm.public.Interview
     .where({ slug })
@@ -64,7 +66,7 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
 
       await tx.orm.public.Notification.create({
         tenantId: candidateInterview.tenantId,
-        actorId: candidateInterview.user.id,
+        actorId: interview.candidateId,
         targetUserId: interview.candidateId,
         type: "INTERVIEW_STARTED",
         message: `${candidateInterview.candidateEmail} has started the interview.`,
@@ -118,7 +120,8 @@ export const createOrgInterviewSession = async (slug: string, recordingMode: str
     candidateInterview?.interviewcandidate?.name,
     candidateInterview?.interviewType,
     evalutionCriteria,
-    candidateInterview?.experienceLevel
+    candidateInterview?.experienceLevel,
+    sessionResumptionHandle
   );
 
   const id = randomUUID();
@@ -267,8 +270,9 @@ export const createUserInterviewSession = async (
     candidateInterview?.interviewType,
     evalutionCriteria,
     candidateInterview?.experienceLevel,
+     sessionResumptionHandle,
     candidateInterview?.resumeFocus,
-    candidateInterview?.resumeMode
+    candidateInterview?.resumeMode,
   );
 
 
@@ -296,7 +300,7 @@ export const createUserInterviewSession = async (
 export const createOrgInterview = async (
   title: string,
   description: string,
-  skills: [],
+  skills: string[],
   userId: number,
   email: string,
   orgId: string,
@@ -437,7 +441,7 @@ export const createUserInterview = async (
   interviewType: interviewTypes,
   evalutionCriteria: EvalutionCriteria[],
   experienceLevel: experienceLevelTypes,
-  resumeFocus?: string[],
+  resumeFocus?: types.createUserInterviewSchema["resumeFocus"],
   resumeMode?: string
 ) => {
   const slug = randomBytes(16).toString("hex");
@@ -458,34 +462,37 @@ export const createUserInterview = async (
     interviewType,
     evalutionCriteria: evalutionCriteria as unknown as JsonValue,
     experienceLevel,
-    ...(resumeFocus != null && { resumeFocus }),
+    ...(resumeFocus != null && typeof resumeFocus != undefined && { resumeFocus }),
     ...(resumeMode != null && { resumeMode })
   });
 };
 
-export const getUserInterviews = async (userId: number) => {
-  return await db.orm.public.Interview.where((i) =>
-    or(
-      i.candidateId.eq(userId),
-      i.createdBy.eq(userId)
+export const getUserInterviews = async (
+  userId: number,
+  userEmail: string,
+) => {
+  return await db.orm.public.Interview
+    .where((i) =>
+      and(
+        i.createdBy.eq(userId),
+        i.candidateEmail.eq(userEmail)
+      )
     )
-  )
     .select("title", "slug", "candidateEmail", "createdAt", "status")
     .all();
 };
 
 export const getUserInterviewDetails = async (
   userId: number,
-  slug: string
+  userEmail: string,
+  slug: string,
 ) => {
   const interview = await db.orm.public.Interview
     .where((i) =>
       and(
         i.slug.eq(slug),
-        or(
-          i.candidateId.eq(userId),
-          i.createdBy.eq(userId)
-        )
+        i.createdBy.eq(userId),
+        i.candidateEmail.eq(userEmail),
       )
     )
     .include("InterviewSegment")
@@ -517,9 +524,9 @@ export const getUserInterviewDetails = async (
 
 export const createOrgCandidate = async (
   name: string,
-  location: string,
+  location: string | undefined,
   experience: string,
-  phone: string,
+  phone: string | undefined,
   currRole: string,
   slug: string,
   tenantId: string,
@@ -766,7 +773,7 @@ export const createOrgInterviewMsg = async (
     userMsg,
     aiMsg,
     organizationId,
-    askedAt: Temporal.Instant.from(askedAt),
+    askedAt: Temporal.Instant.fromEpochMilliseconds(askedAt.getTime()),
     askedAtMs,
     segmentId,
   });

@@ -3,27 +3,15 @@ import { isolateTenant } from "../middleware/tenant.middleware.js";
 import { authorize } from "../middleware/authorize.middleware.js";
 import { sessionContext } from "../middleware/session.middleware.js";
 import { authMiddlware } from "../middleware/auth.middleware.js";
-
-
-import {
-  createOrganization,
-  createOrgInvitation,
-  deleteOrgMemberRole,
-  getOrgInvitations,
-  getQueryData,
-  orgInvitationAccept,
-  updateOrgMemberRole,
-  getOrgDashOverview,
-  getOrgCandidates,
-  getCandidateInfo,
-  resendOrgInvitation,
-  getOrgMembers
-} from "../controllers/org.controller.js";
+import {validate} from "../middleware/validate.middleware.js";
+import * as orgController from "../controllers/org.controller.js";
+import * as schemas from "../schemas/org.schema.js";
 import { getUserNotifications, readUserNotification } from "../controllers/user.controller.js";
+import { readUserNotificationSchema } from "../schemas/user.schema.js";
 
 export const orgRouter = Router();
 
-orgRouter.post("/auth/organization/signup", createOrganization);
+orgRouter.post("/auth/organization/signup", validate(schemas.createOrganizationSchema), orgController.createOrganization);
 
 orgRouter.post(
   "/organization/invitation",
@@ -31,7 +19,8 @@ orgRouter.post(
   isolateTenant,
   sessionContext,
   authorize("ADMIN"),
-  createOrgInvitation,
+  validate(schemas.createOrgInvitationSchema),
+  orgController.createOrgInvitation,
 );
 
 orgRouter.post(
@@ -40,7 +29,8 @@ orgRouter.post(
   isolateTenant,
   sessionContext,
   authorize("ADMIN"),
-  resendOrgInvitation,
+  validate(schemas.resendOrgInvitationSchema),
+  orgController.resendOrgInvitation,
 );
 
 orgRouter.post(
@@ -48,13 +38,15 @@ orgRouter.post(
   authMiddlware,
   isolateTenant,
   sessionContext,
+  validate(readUserNotificationSchema),
   readUserNotification,
 );
 
 orgRouter.post(
   "/organization/invitation/accept",
   authMiddlware,
-  orgInvitationAccept,
+  validate(schemas.orgInvitationAcceptSchema),
+  orgController.orgInvitationAccept,
 );
 
 orgRouter.put(
@@ -63,7 +55,8 @@ orgRouter.put(
   isolateTenant,
   sessionContext,
   authorize("ADMIN"),
-  updateOrgMemberRole,
+  validate(schemas.updateOrgMemberRoleSchema),
+  orgController.updateOrgMemberRole,
 );
 
 orgRouter.delete(
@@ -72,7 +65,8 @@ orgRouter.delete(
   isolateTenant,
   sessionContext,
   authorize("ADMIN"),
-  deleteOrgMemberRole,
+  validate(schemas.deleteOrgMemberRoleSchema),
+  orgController.deleteOrgMemberRole,
 );
 
 orgRouter.get(
@@ -81,7 +75,7 @@ orgRouter.get(
   isolateTenant,
   sessionContext,
   authorize("ADMIN","HR"),
-  getOrgMembers,
+  orgController.getOrgMembers,
 );
 
 orgRouter.get(
@@ -92,13 +86,14 @@ orgRouter.get(
   getUserNotifications,
 );
 
+
 orgRouter.get(
   "/organization/invitations",
   authMiddlware,
   isolateTenant,
   sessionContext,
   authorize("ADMIN","HR"),
-  getOrgInvitations,
+  orgController.getOrgInvitations,
 );
 
 
@@ -107,7 +102,8 @@ orgRouter.get(
   authMiddlware,
   isolateTenant,
   sessionContext,
-  getOrgDashOverview,
+  validate(schemas.getOrgDashOverviewSchema, "params"),
+  orgController.getOrgDashOverview,
 );
 
 orgRouter.get(
@@ -115,14 +111,15 @@ orgRouter.get(
   authMiddlware,
   isolateTenant,
   sessionContext,
-  getOrgCandidates
+  orgController.getOrgCandidates
 );
 
 orgRouter.get("/organization/candidate/:id",
    authMiddlware,
   isolateTenant,
   sessionContext,
-  getCandidateInfo
+  validate(schemas.getCandidateInfoSchema, "params"),
+  orgController.getCandidateInfo
 )
 
 
@@ -130,5 +127,6 @@ orgRouter.get("/organization/search",
    authMiddlware,
   isolateTenant,
   sessionContext,
-  getQueryData
+  validate(schemas.getQueryDataSchema, "query"),
+  orgController.getQueryData
 )

@@ -1,36 +1,43 @@
-import { Request, Response, NextFunction } from "express";
+import { Request, Response, NextFunction, CookieOptions } from "express";
 import {
   loginService,
   logoutService,
   refreshTokenService,
 } from "../services/auth.service.js";
 import { AppError } from "../Errors/App.error.js";
+import type { loginSchema } from "../types/auth.types.js";
 
-const login = async (req: Request, res: Response, next: NextFunction) => {
+const cookieOptions: CookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  path: "/",
+};
+
+const refreshCookieOptions: CookieOptions = {
+  ...cookieOptions,
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
+
+const login = async (
+  req: Request<{}, {}, loginSchema>,
+  res: Response,
+  next: NextFunction
+) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
-      throw new AppError("email and password are required", 400);
-    }
 
     const { accessToken, refreshToken, user } = await loginService(email, password);
 
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    res.cookie("refreshToken", refreshToken, refreshCookieOptions);
 
-    const userInfo = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      token: accessToken
-    };
     return res.status(201).json({
-      user: userInfo,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        token: accessToken,
+      },
       organizations: user.memberships,
       context: user.session?.currentTenantId,
       message: "User logged in successfully",
@@ -40,18 +47,11 @@ const login = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
-
 const logout = async (req: Request, res: Response, next: NextFunction) => {
-  const userId = (req as any).user.id;
-
   try {
-    await logoutService(userId);
+    await logoutService(req.user!.id);
 
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "none",
-    });
+    res.clearCookie("refreshToken", cookieOptions);
 
     return res.status(200).json({
       message: "logged out successfully",
@@ -61,15 +61,9 @@ const logout = async (req: Request, res: Response, next: NextFunction) => {
   }
 };
 
-
-const refresh = async (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
+const refresh = async (req: Request, res: Response, next: NextFunction) => {
   try {
-
-    const refreshToken = req.cookies?.refreshToken;
+    const refreshToken: string | undefined = req.cookies?.refreshToken;
 
     if (!refreshToken) {
       throw new AppError("Refresh token is required", 401);
@@ -77,17 +71,11 @@ const refresh = async (
 
     const { accessToken, newRefreshToken } = await refreshTokenService(refreshToken);
 
-    res.cookie("refreshToken", newRefreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      path: "/",
-    });
+    res.cookie("refreshToken", newRefreshToken, refreshCookieOptions);
 
     return res.status(200).json({
       message: "Access token refreshed",
-      token: accessToken
+      token: accessToken,
     });
   } catch (error) {
     next(error);

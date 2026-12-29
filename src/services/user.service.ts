@@ -4,7 +4,7 @@ import { getSignedUrlFromS3, uploadFileToS3 } from "../lib/s3.js";
 import { AppError } from "../Errors/App.error.js";
 import redis from "../lib/redis.js";
 import bcrypt from "bcrypt";
-import { or,and } from "@prisma/orm-postgres/orm-client";
+import { or,and,not } from "@prisma/orm-postgres/orm-client";
 
 type UserDashOverview = {
   stats: {
@@ -137,9 +137,11 @@ export const getUserOrganizations = async (userId: number) => {
 
 export const getUserDashOverview = async (
   userId: number,
+  userEmail: string
 ): Promise<UserDashOverview> => {
   const stats = await db.orm.public.Interview.where({
     createdBy: userId,
+    candidateEmail: userEmail
   }).aggregate((agg) => ({
     total: agg.count(),
     avgScore: agg.avg("score"),
@@ -147,6 +149,7 @@ export const getUserDashOverview = async (
 
   const interviews = await db.orm.public.Interview.where({
     createdBy: userId,
+    candidateEmail: userEmail
   }).all();
 
   const resume = await db.orm.public.Resume.where({
@@ -219,9 +222,9 @@ export const getUserInvitations = async (email: string) => {
 
 
 
-export const getUserQueryData = async (q: string, userId: number) => {
+export const getUserQueryData = async (q: string, userId: number, userEmail: string) => {
   const interviews = await db.orm.public.Interview
-    .where({ createdBy: userId })
+    .where({ createdBy: userId, candidateEmail: userEmail })
     .where((i) =>
       or(
         i.title.ilike(`%${q}%`),
@@ -236,54 +239,67 @@ export const getUserQueryData = async (q: string, userId: number) => {
 
 export const getUserNotifications = async (
   userId: number,
-  tenantId?: string
+  tenantId?: string,
+  membershipCreatedAt?: Date,
+  limit = 20
 ) => {
-  const notifications = db.orm.public.Notification
+  return db.orm.public.Notification
     .where((n) =>
-      tenantId
-        ? n.tenantId.eq(tenantId)
-        : or(
-          n.targetUserId.eq(userId),
-          n.actorId.eq(userId)
-        )
-    )
-    .where((n) =>
-      n.reads.none((r) => r.userId.eq(userId))
-    )
-    .orderBy((n) => n.createdAt.desc());
+      and(
+        ...(tenantId
+          ? [
+              n.tenantId.eq(tenantId),
+              n.createdAt.gte(membershipCreatedAt!),
+              or(n.actorId.isNull(), not(n.actorId.eq(userId))),
+              or(n.targetUserId.isNull(), not(n.targetUserId.eq(userId))),
+            ]
+          : [
+              n.tenantId.isNull(),
+              n.targetUserId.eq(userId),
+            ]),
 
-  return notifications.all();
+        n.reads.none((r) => r.userId.eq(userId))
+      )
+    )
+    .orderBy((n) => n.createdAt.desc())
+    .limit(limit)
+    .all();
 };
-
-
-
-
 
 export const readUserNotification = async (
   userId: number,
   notificationIds: string[],
   tenantId: string | null,
+  membershipCreatedAt?: Date
 ) => {
-  if (!notificationIds.length) return [];
+  const ids = [...new Set(notificationIds)];
+  if (!ids.length) return [];
 
-const notifications = await db.orm.public.Notification
-  .where((n) => n.id.in(notificationIds))
-  .select("id","targetUserId","tenantId")
-  .all();
-
-  const validIds = notifications
-    .filter(
-      (n) =>
-        n.targetUserId === userId ||
-        (n.targetUserId === null && n.tenantId === tenantId && !!tenantId)
+  const notifications = await db.orm.public.Notification
+    .where((n) =>
+      and(
+        n.id.in(ids),
+        ...(tenantId
+          ? [
+              n.tenantId.eq(tenantId),
+              n.createdAt.gte(membershipCreatedAt!),
+              or(n.actorId.isNull(), not(n.actorId.eq(userId))),
+              or(n.targetUserId.isNull(), not(n.targetUserId.eq(userId))),
+            ]
+          : [
+              n.tenantId.isNull(),
+              n.targetUserId.eq(userId),
+            ])
+      )
     )
-    .map((n) => n.id);
+    .select("id")
+    .all();
 
-  if (!validIds.length) return [];
+  if (!notifications.length) return [];
 
   return db.orm.public.NotificationRead.createAll(
-    validIds.map((notificationId) => ({
-      notificationId,
+    notifications.map(({ id }) => ({
+      notificationId: id,
       userId,
     })),
     {

@@ -1,34 +1,16 @@
 import { Request, Response, NextFunction } from "express";
-import {
-  createUser as createUserService,
-  uploadUserResume as uploadUserResumeService,
-  getDashboardData as getDashboardDataService,
-  getUserResume as getUserResumeService,
-  switchContext as switchContextService,
-  getUserOrganizations as getUserOrganizationsService,
-  getUserDashOverview as getUserDashOverviewService,
-  getPublicReport as getPublicReportService,
-  getUserInvitations as getUserInvitationsService,
-  getUserInvitation as getUserInvitationService,
-  getUserNotifications as getUserNotificationsService,
-  readUserNotification as readUserNotificationService,
-} from "../services/user.service.js";
-import { AppError } from "../Errors/App.error.js";
+import * as userService from "../services/user.service.js";
+import type * as types from "../types/user.types.js";
 
 export const createUser = async (
-  req: Request,
+  req: Request<{}, {}, types.createUserSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { name, email, password } = req.body;
-    if (!name || !email || !password) {
-      return res.status(400).json({
-        message: "name, email and password are required",
-      });
-    }
 
-    await createUserService(name, email, password);
+    await userService.createUser(name, email, password);
 
     return res.status(201).json({
       message: "User created successfully",
@@ -50,11 +32,11 @@ export const uploadUserResume = async (
       });
     }
     const { mimetype, originalname, buffer } = req.file;
-    const resume = await uploadUserResumeService(
+    const resume = await userService.uploadUserResume(
       mimetype,
       originalname,
       buffer,
-      (req as any).user.id,
+      req.user!.id,
     );
 
     return res.status(201).json({
@@ -74,7 +56,7 @@ export const getUserOrganizations = async (
   next: NextFunction,
 ) => {
   try {
-    const organizations = await getUserOrganizationsService((req as any).user.id);
+    const organizations = await userService.getUserOrganizations(req.user!.id);
 
     return res.status(200).json({
       organizations
@@ -92,10 +74,10 @@ export const getDashboardData = async(req: Request,
   next: NextFunction
 )=>{
 try {
-  const userId = (req as any).user.id;
+  const userId = req.user!.id;
 
 
-const dashboardData = await getDashboardDataService(userId);
+const dashboardData = await userService.getDashboardData(userId);
 
 return res.status(200).json({
   data:dashboardData
@@ -113,9 +95,9 @@ export const getUserResume = async(req: Request,
   next: NextFunction
 )=>{
 try {
-  const id = (req as any).user.id;
+  const id = req.user!.id;
 
-const resume = await getUserResumeService(id);
+const resume = await userService.getUserResume(id);
 return res.status(200).json({
   resume
 })
@@ -129,22 +111,22 @@ return res.status(200).json({
 
 
 export const switchContext = async(
-   req: Request,
+   req: Request<{}, {}, types.switchContextSchema>,
   res: Response,
   next: NextFunction,
 )=>{
   try {
     let context:string;
     const {tenantId} = req.body;
-    const userId = (req as any).user.id;
+    const userId = req.user!.id;
 
     if(!tenantId)
     {
-    await switchContextService(userId);
+    await userService.switchContext(userId);
     context="switched to personal"
     }
     else{
-     await switchContextService(userId,tenantId);
+     await userService.switchContext(userId,tenantId);
     context="organization switched"
     }
  
@@ -164,10 +146,10 @@ export const getUserDashOverview = async(
   next:NextFunction
 )=>{
 try {
-  const userId = (req as any).user.id;
+  const userId = req.user!.id;
+  const userEmail = req.user!.email;
 
-
-const {stats,interviews,resume} = await getUserDashOverviewService(userId);
+const {stats,interviews,resume} = await userService.getUserDashOverview(userId,userEmail);
 
 res.status(200).json({
   stats,
@@ -182,18 +164,14 @@ res.status(200).json({
 
 
 export const getPublicReport = async(
-  req:Request,
+  req:Request<types.getPublicReportSchema>,
   res:Response,
   next:NextFunction
 )=>{
   try {
-    const token = req?.params?.token?.toString();
-     if(!token)
-     {
-      throw new AppError("token is required",400);
-     }
+    const { token } = req.params;
 
-  const report = await getPublicReportService(token);
+  const report = await userService.getPublicReport(token);
   
       return res.status(200).json({
         report
@@ -211,10 +189,10 @@ export const getUserInvitations = async(
   next:NextFunction
 )=>{
 try {
-  const email = (req as any).user.email;
+  const email = req.user!.email;
 
 
-const invitations = await getUserInvitationsService(email);
+const invitations = await userService.getUserInvitations(email);
 
 res.status(200).json({
   invitations
@@ -226,18 +204,14 @@ res.status(200).json({
 
 
 export const getUserInvitation = async(
-  req:Request,
+  req:Request<types.getUserInvitationSchema>,
   res:Response,
   next:NextFunction
 )=>{
 try {
-  const token = req?.params?.token?.toString();
-   if(!token)
-   {
-    throw new AppError("token is required",400);
-   }
+  const { token } = req.params;
 
-const invitation = await getUserInvitationService(token);
+const invitation = await userService.getUserInvitation(token);
 
 res.status(200).json({
   invitation
@@ -248,21 +222,18 @@ res.status(200).json({
 }
 
 export const readUserNotification = async(
-  req:Request,
+  req:Request<{}, {}, types.readUserNotificationSchema>,
   res:Response,
   next:NextFunction
 )=>{
 try {
   const {notificationIds} = req.body;
-if (!notificationIds?.length) {
-  throw new AppError("Notification IDs are required", 400);
-}
-  const userId = (req as any).user.id;
-  const tenantId = (req as any).user.tenantId ?? null;
+  const userId = req.user!.id;
+  const tenantId = req.user!.tenantId ?? null;
+  const membershipCreatedAt = req.user!.membershipCreatedAt ?? undefined;
 
 
-
-  await readUserNotificationService(userId,notificationIds,tenantId);
+  await userService.readUserNotification(userId,notificationIds,tenantId,membershipCreatedAt);
 
 res.status(200).json({
   message:"success"
@@ -278,10 +249,11 @@ export const getUserNotifications = async(
   next:NextFunction
 )=>{
 try {
-  const tenantId = (req as any).user.tenantId;
-  const userId = (req as any).user.id;
+  const tenantId = req.user!.tenantId!;
+  const userId = req.user!.id;
+  const membershipCreatedAt = req.user!.membershipCreatedAt ?? undefined;
 
-const notifications = await getUserNotificationsService(userId,tenantId);
+const notifications = await userService.getUserNotifications(userId,tenantId,membershipCreatedAt);
 
 res.status(200).json({
   notifications
@@ -290,5 +262,3 @@ res.status(200).json({
   next(error)
 }
 }
-
-

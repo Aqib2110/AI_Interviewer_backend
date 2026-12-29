@@ -815,8 +815,9 @@ export const geminiLiveSession = async (
   interviewType: interviewTypes,
   evalutionCriteria: EvalutionCriteria[] = [],
   experienceLevel: experienceLevelTypes,
+  sessionResumptionHandle?: string | null,
   resumeFocus?: readonly string[] | null,
-  resumeMode?: string | null
+  resumeMode?: string | null,
 ) => {
   const resumed = remTime !== null;
   const totalSeconds = resolveDurationSeconds(durationMinutes, remTime);
@@ -839,7 +840,7 @@ export const geminiLiveSession = async (
           ? { model: process.env.GEMINI_LIVE_VOICE_MODEL }
           : {}),
         config: {
-          sessionResumption: {},
+          sessionResumption: sessionResumptionHandle ? { handle: sessionResumptionHandle } : {},
           responseModalities: [Modality.AUDIO],
           speechConfig: {
             voiceConfig: {

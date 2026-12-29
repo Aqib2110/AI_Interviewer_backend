@@ -1,60 +1,43 @@
 import { Request, Response, NextFunction } from "express";
-import { db } from "../prisma/db.js";
-import redis from "../lib/redis.js";
-
+import redis from "../lib/redis.js"
+import db from "../lib/prisma.js"
 export const sessionContext = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-        let session;
-    const sessionId = (req as any).user.sessionId;
-    const sessionFound = await redis.get(`session:${sessionId}`);
+    const { sessionId, tenantId } = req.user!;
+    const key = `session:${sessionId}`;
+    const cached = await redis.get(key);
 
-    if (!sessionFound) {
-      session = await db.orm.public.Session.where({
+    let currentTenantId: string | null;
+
+    if (cached) {
+      currentTenantId = JSON.parse(cached).currentTenantId;
+    } else {
+      const session = await db.orm.public.Session.where({
         id: sessionId,
       }).first();
-
       if (!session) {
-        return res.status(401).json({
-          message: "session not found",
-        });
+        return res.status(401).json({ message: "session not found" });
       }
 
+      currentTenantId = session.currentTenantId;
+
       await redis.set(
-        `session:${session.id}`,
-        JSON.stringify({
-          currentTenantId: session.currentTenantId,
-        }),
+        key,
+        JSON.stringify({ currentTenantId }),
         "PX",
         1000 * 60 * 60 * 24 * 7,
       );
     }
-    const requestedTenantId = (req as any).user.tenantId ?? null;
 
-    const currentTenantId = sessionFound
-      ? JSON.parse(sessionFound).currentTenantId
-      : session?.currentTenantId;
-
-    if (!requestedTenantId && !currentTenantId) {
-      return next();
-    }
-   
-    if (requestedTenantId && !currentTenantId) {
-      return res.status(401).json({
-        message:
-          "personal context, switch to an organization",
-      });
-    }
-   
-    if (
-      currentTenantId !== requestedTenantId
-    ) {
-      return res.status(401).json({
-        message:
-          "wrong context, please switch to the correct organization",
+    if ((tenantId ?? null) !== (currentTenantId ?? null)) {
+      return res.status(403).json({
+        message: currentTenantId
+          ? "wrong context, please switch to the correct organization"
+          : "personal context, switch to an organization",
       });
     }
 
@@ -63,5 +46,3 @@ export const sessionContext = async (
     next(error);
   }
 };
-
-

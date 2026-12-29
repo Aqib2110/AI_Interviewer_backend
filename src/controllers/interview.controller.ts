@@ -2,63 +2,30 @@ import { Request, Response, NextFunction } from "express";
 import { AppError } from "../Errors/App.error.js";
 import { emailQueue } from "../lib/queue.js";
 import { randomBytes } from "crypto";
+import * as interviewService from "../services/interview.service.js";
+import type * as types from "../types/interview.types.js";
+
+
 import {
-  createOrgInterviewSession as createOrgInterviewSessionService,
-  createUserInterviewSession as createUserInterviewSessionService,
-  createOrgInterview as createOrgInterviewService,
-  getOrgInterviews as getOrgInterviewsService,
-  getOrgInterviewDetails as getOrgInterviewDetailsService,
-  createUserInterview as createUserInterviewService,
-  getUserInterviews as getUserInterviewsService,
-  interviewSegmentComplete as interviewSegmentCompleteService,
-  createUserInterviewMsg as createUserInterviewMsgService,
-  createOrgInterviewMsg as createOrgInterviewMsgService,
-  createSessionResumptionUpdate as createSessionResumptionUpdateService,
-  createInterviewUpload as createInterviewUploadService,
-  createOrgCandidate as createOrgCandidateService,
-  getUserInterviewDetails as getUserInterviewDetailsService,
-} from "../services/interview.service.js";
-import {
-  multiPartCompleted,
   getNextRecordingPartUrls,
 } from "../lib/s3.js";
 import { db } from "../prisma/db.js";
 
-export type interviewTypes =
-  | "TECHNICAL"
-  | "BEHAVIORAL"
-  | "PROJECT_BASED"
-  | "MIXED"
-  | "HR"
+export type interviewTypes = types.interviewTypeSchema;
 
-export type experienceLevelTypes =
-  | "ENTRY_LEVEL"
-  | "JUNIOR"
-  | "MID_LEVEL"
-  | "SENIOR"
+export type experienceLevelTypes = types.experienceLevelSchema;
 
-export interface EvalutionCriteria {
-  name: string;
-  weight: number;
-  description: string;
-}
+export type EvalutionCriteria = types.evaluationCriterionSchema;
 
 export const createOrgInterviewSession = async (
-  req: Request,
+  req: Request<{}, {}, types.createOrgInterviewSessionSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { slug, recordingMode, mimeType, deviceType } = req.body;
 
-    if (!slug || !recordingMode || !mimeType || !deviceType) {
-      return res.status(400).json({
-        message: "interview slug,recording,mime and device type are required",
-      });
-    }
-
-
-    const session = await createOrgInterviewSessionService(slug, recordingMode, mimeType, deviceType);
+    const session = await interviewService.createOrgInterviewSession(slug, recordingMode, mimeType, deviceType);
 
     res.status(200).json({
       ...session,
@@ -68,15 +35,15 @@ export const createOrgInterviewSession = async (
   }
 };
 
-
 export const createSessionResumptionUpdate = async (
-  req: Request,
+  req: Request<types.interviewParamsSchema, {}, types.createSessionResumptionUpdateSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    const { handle, interviewId } = req.body;
-    await createSessionResumptionUpdateService(handle, interviewId);
+    const { handle } = req.body;
+    const { interviewId } = req.params;
+    await interviewService.createSessionResumptionUpdate(handle, interviewId);
     return res.status(200).json({
       message: "sessionResumption updated successfully"
     })
@@ -84,21 +51,16 @@ export const createSessionResumptionUpdate = async (
     next(error);
   }
 }
+
 export const createUserInterviewSession = async (
-  req: Request,
+  req: Request<{}, {}, types.createUserInterviewSessionSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { slug, recordingMode, mimeType, deviceType } = req.body;
 
-    if (!slug || !recordingMode || !mimeType || !deviceType) {
-      return res.status(400).json({
-        message: "interview slug,recording,mime and device type are required",
-      });
-    }
-
-    const session = await createUserInterviewSessionService(slug, (req as any)?.user?.id, recordingMode, mimeType, deviceType);
+    const session = await interviewService.createUserInterviewSession(slug, req.user!.id, recordingMode, mimeType, deviceType);
 
     res.status(200).json({
       ...session
@@ -109,71 +71,28 @@ export const createUserInterviewSession = async (
 };
 
 export const createOrgInterview = async (
-  req: Request,
+  req: Request<{}, {}, types.createOrgInterviewSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { title, email, description, skills, compName, role, durationMinutes, evalutionCriteria, interviewType, experienceLevel } = req.body;
-  const intType: interviewTypes = interviewType;
-  const evalCriteria: EvalutionCriteria[] = evalutionCriteria;
-  const exprLevel: experienceLevelTypes = experienceLevel;
-  if (!title || !email || !description || !skills || !compName || !role || !durationMinutes || !evalutionCriteria.length || !interviewType || !experienceLevel) {
-    return res.status(400).json({
-      message: "title,email, description,skills,interviewType,experienceLevel and evalutionCriteria are required",
-    });
-  }
-
-  if (!exprLevel) {
-    return res.status(400).json({
-      message: "experienceLevel is invalid",
-    });
-  }
-
-  if (!intType) {
-    return res.status(400).json({
-      message: "interviewType is invalid",
-    });
-  }
-
-  const totalWeight = evalCriteria.reduce(
-    (sum, c) => sum + Number(c.weight),
-    0
-  );
-
-  if (totalWeight > 100) {
-    return res.status(400).json({
-      message: "evaluationCriteria total weight should not be greater than 100",
-    });
-  }
-
-  if (!evalCriteria.length) {
-    return res.status(400).json({
-      message: "evaluationCriteria is invalid",
-    });
-  }
-
-  if (durationMinutes > 15) {
-    return res.status(400).json({
-      message: "interview duration should not exceed 15 minutes",
-    });
-  }
 
   const slug = randomBytes(16).toString("hex");
   try {
-    const interview = await createOrgInterviewService(
+    const interview = await interviewService.createOrgInterview(
       title,
       description,
       skills,
-      (req as any).user.id,
+      req.user!.id,
       email,
-      (req as any).user.tenantId,
+      req.user!.tenantId!,
       slug,
       role,
       compName,
       durationMinutes,
-      intType,
-      evalCriteria,
-      exprLevel
+      interviewType,
+      evalutionCriteria,
+      experienceLevel
     );
 
     await emailQueue.add("sendInterviewEmail", {
@@ -188,7 +107,6 @@ export const createOrgInterview = async (
         delay: 2000,
       }
     });
-
 
     return res.status(200).json({
       message: "Interview created successfully",
@@ -205,8 +123,8 @@ export const getOrgInterviews = async (
   next: NextFunction,
 ) => {
   try {
-    const interviews = await getOrgInterviewsService(
-      (req as any).user.tenantId,
+    const interviews = await interviewService.getOrgInterviews(
+      req.user!.tenantId!,
     );
 
     return res.status(200).json({
@@ -218,21 +136,15 @@ export const getOrgInterviews = async (
 };
 
 export const getOrgInterviewDetails = async (
-  req: Request,
+  req: Request<types.getOrgInterviewDetailsSchema>,
   res: Response,
   next: NextFunction,
 ) => {
-  const slug = req.params.slug?.toString();
-
-  if (!slug) {
-    return res.status(400).json({
-      message: "slug is required",
-    });
-  }
+  const { slug } = req.params;
 
   try {
-    const candidate = await getOrgInterviewDetailsService(
-      (req as any).user.tenantId,
+    const candidate = await interviewService.getOrgInterviewDetails(
+      req.user!.tenantId!,
       slug,
     );
 
@@ -245,70 +157,26 @@ export const getOrgInterviewDetails = async (
 };
 
 export const createUserInterview = async (
-  req: Request,
+  req: Request<{}, {}, types.createUserInterviewSchema>,
   res: Response,
   next: NextFunction,
 ) => {
-  const { title, description, skills, compName, role, durationMinutes, evalutionCriteria, interviewType, experienceLevel,resumeMode,resumeFocus } = req.body;
-  const intType: interviewTypes = interviewType;
-  const evalCriteria: EvalutionCriteria[] = evalutionCriteria;
-  const exprLevel: experienceLevelTypes = experienceLevel;
-  if (!title || !description || !skills || !compName || !role || !durationMinutes || !evalutionCriteria.length || !interviewType || !experienceLevel) {
-    return res.status(400).json({
-      message: "title, description,skills,interviewType,experienceLevel and evalutionCriteria are required",
-    });
-  }
-
-  if (!exprLevel) {
-    return res.status(400).json({
-      message: "experienceLevel is invalid",
-    });
-  }
-
-  if (!intType) {
-    return res.status(400).json({
-      message: "interviewType is invalid",
-    });
-  }
-
-  if (!evalCriteria.length) {
-    return res.status(400).json({
-      message: "evaluationCriteria is invalid",
-    });
-  }
-
-
-  const totalWeight = evalCriteria.reduce(
-    (sum, c) => sum + Number(c.weight),
-    0
-  );
-
-  if (totalWeight > 100) {
-    return res.status(400).json({
-      message: "evaluationCriteria total weight should not be greater than 100",
-    });
-  }
-
-  if (durationMinutes > 15) {
-    return res.status(400).json({
-      message: "interview duration should not exceed 15 minutes",
-    });
-  }
+  const { title, description, skills, compName, role, durationMinutes, evalutionCriteria, interviewType, experienceLevel, resumeMode, resumeFocus } = req.body;
 
   try {
- const interview = await createUserInterviewService(
+    const interview = await interviewService.createUserInterview(
       title,
       description,
-      (req as any).user.id,
-      (req as any).user.email,
-      (req as any).user.tenantId,
+      req.user!.id,
+      req.user!.email,
+      req.user!.tenantId!,
       skills,
       role,
       compName,
       durationMinutes,
-      intType,
-      evalCriteria,
-      exprLevel,
+      interviewType,
+      evalutionCriteria,
+      experienceLevel,
       resumeFocus,
       resumeMode
     );
@@ -328,7 +196,7 @@ export const getUserInterviews = async (
   next: NextFunction,
 ) => {
   try {
-    const interviews = await getUserInterviewsService((req as any).user.id);
+    const interviews = await interviewService.getUserInterviews(req.user!.id, req.user!.email);
 
     return res.status(200).json({
       interviews,
@@ -339,20 +207,16 @@ export const getUserInterviews = async (
 };
 
 export const getUserInterviewDetails = async (
-  req: Request,
+  req: Request<types.getUserInterviewDetailsSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { slug } = req.params;
-    if (!slug) {
-      return res.status(400).json({
-        message: "slug is required",
-      });
-    }
-    const candidate = await getUserInterviewDetailsService(
-      (req as any).user.id,
-      slug.toString(),
+    const candidate = await interviewService.getUserInterviewDetails(
+      req.user!.id,
+      req.user!.email,
+      slug,
     );
 
     return res.status(200).json({
@@ -364,21 +228,15 @@ export const getUserInterviewDetails = async (
 };
 
 export const createUserInterviewMsg = async (
-  req: Request,
+  req: Request<{}, {}, types.createUserInterviewMsgSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   const { interviewId, userMsg, aiMsg, askedAt, segmentId, askedAtMs } = req.body;
 
-  if (!interviewId || !userMsg || !aiMsg || !askedAt || !segmentId || !askedAtMs) {
-    return res.status(400).json({
-      message: "interviewId and content and messages are required",
-    });
-  }
-
   try {
-    await createUserInterviewMsgService(
-      (req as any).user.id,
+    await interviewService.createUserInterviewMsg(
+      req.user!.id,
       interviewId,
       userMsg,
       aiMsg,
@@ -396,20 +254,14 @@ export const createUserInterviewMsg = async (
 };
 
 export const createOrgInterviewMsg = async (
-  req: Request,
+  req: Request<{}, {}, types.createOrgInterviewMsgSchema>,
   res: Response,
   next: NextFunction
 ) => {
   const { organizationId, userMsg, aiMsg, interviewId, slug, askedAt, segmentId, askedAtMs } = req.body;
 
-  if (!interviewId || !organizationId || !slug || !askedAt || !segmentId || !askedAtMs) {
-    return res.status(400).json({
-      message: "interviewId, organizationId,role and  are messages required",
-    });
-  }
-
   try {
-    await createOrgInterviewMsgService(
+    await interviewService.createOrgInterviewMsg(
       interviewId,
       slug,
       userMsg,
@@ -428,20 +280,14 @@ export const createOrgInterviewMsg = async (
 };
 
 export const createInterviewUpload = async (
-  req: Request,
+  req: Request<{}, {}, types.createInterviewUploadSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { interviewId, segmentId } = req.body;
 
-    if (!interviewId || !segmentId) {
-      return res.status(400).json({
-        message: "interviewId and segmentid is required",
-      });
-    }
-
-    const uploadId = await createInterviewUploadService(interviewId, segmentId);
+    const uploadId = await interviewService.createInterviewUpload(interviewId, segmentId);
 
     return res.status(200).json({
       uploadId,
@@ -451,22 +297,16 @@ export const createInterviewUpload = async (
   }
 };
 
-
 export const interviewSegmentComplete = async (
-  req: Request,
+  req: Request<types.interviewSegmentParamsSchema, {}, types.interviewSegmentCompleteSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { uploadId } = req.body;
-    const segmentId = req.params.segmentId.toString();
+    const { segmentId } = req.params;
 
-
-    if (!uploadId || !segmentId) {
-      throw new AppError("uploadId and segmentId is required", 400);
-    }
-
-    await interviewSegmentCompleteService(uploadId, segmentId);
+    await interviewService.interviewSegmentComplete(uploadId, segmentId);
 
     res.status(200).json({
       message: "Upload completed successfully",
@@ -477,20 +317,13 @@ export const interviewSegmentComplete = async (
   }
 }
 
-
 export const getInterviewVideoSignedUrls = async (
-  req: Request,
+  req: Request<{}, {}, types.getInterviewVideoSignedUrlsSchema>,
   res: Response,
   next: NextFunction,
 ) => {
   try {
     const { interviewId, uploadId, segmentId } = req.body;
-
-    if (!interviewId || !uploadId) {
-      return res.status(400).json({
-        message: "interviewId and uploadId is required",
-      });
-    }
 
     const segment = await db.orm.public.InterviewSegment.where({
       interviewId,
@@ -533,7 +366,7 @@ export const getInterviewVideoSignedUrls = async (
 };
 
 export const createOrgCandidate = async (
-  req: Request,
+  req: Request<{}, {}, types.createOrgCandidateSchema>,
   res: Response,
   next: NextFunction,
 ) => {
@@ -548,13 +381,6 @@ export const createOrgCandidate = async (
       tenantId,
     } = req.body;
 
-    if (!name || !experience || !currRole || !slug || !tenantId) {
-      throw new AppError(
-        "Name, experience, role, slug and tenantId are required",
-        400,
-      );
-    }
-
     const fileData = req.file
       ? {
         mimetype: req.file.mimetype,
@@ -563,7 +389,7 @@ export const createOrgCandidate = async (
       }
       : undefined;
 
-    await createOrgCandidateService(
+    await interviewService.createOrgCandidate(
       name,
       location,
       experience,
