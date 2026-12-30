@@ -2,6 +2,7 @@ import "../lib/temporal.js";
 import { db } from "../prisma/db.js";
 import redis from "../lib/redis.js";
 import { Worker } from "bullmq";
+import { z } from "zod";
 import { getFileFromS3 } from "../lib/s3.js";
 import { parsePdfText, parseDocxText } from "../lib/parse.js";
 import { gemini } from "../lib/gemini.js";
@@ -85,85 +86,57 @@ function normalizeParsedResume(raw: any): ParsedResume {
   };
 }
 
+const resumeZodSchema = z.object({
+  yearsOfExperience: z
+    .number()
+    .describe(
+      "Total years of professional work experience shown in the resume, rounded to the nearest 0.5. Use 0 if there is none.",
+    ),
+  estimatedLevel: z
+    .enum(["ENTRY_LEVEL", "JUNIOR", "MID_LEVEL", "SENIOR"])
+    .describe(
+      "ENTRY_LEVEL: fresher to 1 year. JUNIOR: 1 to 3 years. MID_LEVEL: 3 to 6 years. SENIOR: 6+ years. Base it on yearsOfExperience and the scope of the work described.",
+    ),
+  skills: z
+    .array(
+      z.object({
+        name: z
+          .string()
+          .describe("Canonical skill name, for example Node.js, PostgreSQL, Docker."),
+        category: z.enum([
+          "Programming Language",
+          "Framework",
+          "Library",
+          "Database",
+          "Cloud",
+          "DevOps",
+          "Testing",
+          "AI/ML",
+          "Tool",
+          "Other",
+        ]),
+        evidence: z
+          .string()
+          .describe("One short sentence on where the resume shows this skill."),
+      }),
+    )
+    .describe("Only skills that the resume shows evidence for. No duplicates."),
+  projects: z
+    .array(
+      z.object({
+        name: z.string().describe("Short project title as written in the resume."),
+        summary: z
+          .string()
+          .describe("One or two sentences on what was built and the person's role."),
+        technologies: z.array(z.string()),
+      }),
+    )
+    .describe("Distinct projects from the resume, most relevant first. Names must be unique."),
+});
 
-
-const resumeProfileSchema = {
-  type: "object",
-  properties: {
-    yearsOfExperience: {
-      type: "number",
-      description:
-        "Total years of professional work experience shown in the resume, rounded to the nearest 0.5. Use 0 if there is none.",
-    },
-    estimatedLevel: {
-      type: "string",
-      enum: ["ENTRY_LEVEL", "JUNIOR", "MID_LEVEL", "SENIOR"],
-      description:
-        "ENTRY_LEVEL: fresher to 1 year. JUNIOR: 1 to 3 years. MID_LEVEL: 3 to 6 years. SENIOR: 6+ years. Base it on yearsOfExperience and the scope of the work described.",
-    },
-    skills: {
-      type: "array",
-      description:
-        "Only skills that the resume shows evidence for. No duplicates.",
-      items: {
-        type: "object",
-        properties: {
-          name: {
-            type: "string",
-            description:
-              "Canonical skill name, for example Node.js, PostgreSQL, Docker.",
-          },
-          category: {
-            type: "string",
-            enum: [
-              "Programming Language",
-              "Framework",
-              "Library",
-              "Database",
-              "Cloud",
-              "DevOps",
-              "Testing",
-              "AI/ML",
-              "Tool",
-              "Other",
-            ],
-          },
-          evidence: {
-            type: "string",
-            description:
-              "One short sentence on where the resume shows this skill.",
-          },
-        },
-        required: ["name", "category", "evidence"],
-      },
-    },
-    projects: {
-      type: "array",
-      description:
-        "Distinct projects from the resume, most relevant first. Names must be unique.",
-      items: {
-        type: "object",
-        properties: {
-          name: {
-            type: "string",
-            description: "Short project title as written in the resume.",
-          },
-          summary: {
-            type: "string",
-            description:
-              "One or two sentences on what was built and the person's role.",
-          },
-          technologies: {
-            type: "array",
-            items: { type: "string" },
-          },
-        },
-        required: ["name", "summary", "technologies"],
-      },
-    },
-  },
-  required: ["yearsOfExperience", "estimatedLevel", "skills", "projects"],
-};
+const { $schema, ...resumeProfileSchema } = z.toJSONSchema(resumeZodSchema, {
+  io: "input",
+});
 
 const apiKey = process.env.GEMINI_API_KEY;
 const model = process.env.GEMINI_EVALUATION_MODEL;
@@ -192,11 +165,19 @@ const worker = new Worker(
       job.data;
 
     try {
-
       if (userId == null && candidateId == null) {
         throw new Error("Resume owner is missing");
       }
 
+      const ownedResume = {
+        id: resumeId,
+        ...(userId != null && { userId }),
+        ...(candidateId != null && { candidateId }),
+      };
+
+      const existing = await db.orm.public.Resume.where(ownedResume).first();
+
+      if (!existing || existing.resume != null) return;
 
       let parsedResumeText = "";
 
@@ -251,23 +232,10 @@ Rules:
             responseJsonSchema: resumeProfileSchema,
           },
         },
-        (text) => JSON.parse(text),
+        (text) => resumeZodSchema.parse(JSON.parse(text)),
       );
 
-      let parsedResume: ParsedResume;
-      try {
-        const raw =
-          typeof modelResponse === "string"
-            ? JSON.parse(
-                modelResponse
-                  .replace(/^\s*```(?:json)?\s*|\s*```\s*$/g, "")
-                  .trim(),
-              )
-            : modelResponse;
-        parsedResume = normalizeParsedResume(raw);
-      } catch {
-        throw new Error("Could not read the resume. Please try another file.");
-      }
+      const parsedResume = normalizeParsedResume(modelResponse);
 
       if (
         parsedResume.skills.length === 0 &&
@@ -287,16 +255,15 @@ Rules:
       };
 
       await db.transaction(async (tx) => {
-        await tx.orm.public.Resume.where({
-          id: resumeId,
-           ...(userId != null && { userId: userId }),
-    ...(candidateId != null && { candidateId: candidateId }),
+        const updated = await tx.orm.public.Resume.where({
+          ...ownedResume,
+          resume: null,
         }).update({
           status: "PROCESSED",
           resume: JSON.stringify(storedResume),
         });
 
-        if (userId) {
+        if (updated && userId != null) {
           await tx.orm.public.Notification.create({
             targetUserId: userId,
             actorId: userId,
@@ -305,7 +272,6 @@ Rules:
           });
         }
       });
-
     } catch (error) {
       console.error(
         "Error processing resume:",
@@ -333,6 +299,10 @@ worker.on("completed", (job) => {
   console.log("Resume job completed:", job.id);
 });
 
+worker.on("stalled", (jobId) => {
+  console.warn("Resume job stalled:", jobId);
+});
+
 worker.on("error", (error) => {
   console.error("Resume worker error:", error);
 });
@@ -350,8 +320,9 @@ worker.on("failed", async (job, error) => {
 
       await db.orm.public.Resume.where({
         id: resumeId,
-         ...(userId != null && { userId: userId }),
-    ...(candidateId != null && { candidateId: candidateId }),
+        ...(userId != null && { userId }),
+        ...(candidateId != null && { candidateId }),
+        resume: null,
       }).update({
         status: "FAILED",
       });
@@ -360,3 +331,10 @@ worker.on("failed", async (job, error) => {
     }
   }
 });
+
+for (const signal of ["SIGTERM", "SIGINT"] as const) {
+  process.once(signal, async () => {
+    await worker.close();
+    process.exit(0);
+  });
+}

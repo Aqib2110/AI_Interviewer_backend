@@ -81,7 +81,7 @@ export const createOrgInvitation = async (
     hours: 24,
   });
 
-  await db.orm.public.OrgInvitation.create({
+ const invitation = await db.orm.public.OrgInvitation.create({
     email,
     organizationId: orgId,
     role,
@@ -102,6 +102,7 @@ export const createOrgInvitation = async (
     email,
     tokenHash,
   }, {
+    jobId: `invite-${invitation.id}`,
     attempts: 5,
     backoff: {
       type: "exponential",
@@ -142,6 +143,10 @@ export const resendOrgInvitation = async (
     expiresAt,
   });
 
+  if(!updatedInvitation)
+  {
+    throw new AppError("no invitation found",404);
+  }
   await db.orm.public.Notification.create({
     actorId: userId,
     tenantId: orgId,
@@ -153,6 +158,7 @@ export const resendOrgInvitation = async (
     email: invitation.email,
     tokenHash,
   }, {
+    jobId:`reinvite-${updatedInvitation.id}`,
     attempts: 5,
     backoff: {
       type: "exponential",

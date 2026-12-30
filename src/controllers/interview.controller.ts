@@ -101,6 +101,7 @@ export const createOrgInterview = async (
       companyName: compName,
       role,
     }, {
+      jobId: `email-${interview.id}`,
       attempts: 5,
       backoff: {
         type: "exponential",
