@@ -17,6 +17,7 @@ const worker = new Worker(
       .where({ id: interviewId, status: "IN_PROGRESS" })
       .update({ endedAt: Temporal.Now.instant(), status: "COMPELETED" });
 
+
     const interview = await db.orm.public.Interview
       .where({ id: interviewId })
       .include("InterviewSegment")
@@ -29,9 +30,23 @@ const worker = new Worker(
       throw new Error(`No segments for interview: ${interviewId}`);
     }
 
-    for (const { uploadId, videoKey } of interview.InterviewSegment) {
-      if (uploadId && videoKey) await multiPartCompleted(videoKey, uploadId);
+   for (const { uploadId, videoKey, id } of interview.InterviewSegment) {
+  try {
+    if (uploadId && videoKey) {
+      await multiPartCompleted(videoKey, uploadId);
     }
+  } finally {
+    if (interview.tenantId) {
+      await redis.del(
+        `interview:${interview.tenantId}:${interview.id}:${id}`
+      );
+    } else {
+      await redis.del(`interview:${interview.id}:${id}`);
+    }
+  }
+}
+
+   
 
     await AIAssessmentQueue.add(
       "skills_evaluation",

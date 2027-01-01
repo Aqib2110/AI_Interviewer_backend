@@ -1,10 +1,10 @@
 import { db } from "../prisma/db.js";
 import { ResumeQueue } from "../lib/queue.js";
-import { getSignedUrlFromS3, uploadFileToS3 } from "../lib/s3.js";
+import { getSignedUrlFromS3, uploadFileToS3, deleteFileFromS3 } from "../lib/s3.js";
 import { AppError } from "../Errors/App.error.js";
 import redis from "../lib/redis.js";
 import bcrypt from "bcrypt";
-import { or,and,not } from "@prisma/orm-postgres/orm-client";
+import { or, and, not } from "@prisma/orm-postgres/orm-client";
 
 type UserDashOverview = {
   stats: {
@@ -46,28 +46,36 @@ export const uploadUserResume = async (
   const key = `user/documents/${crypto.randomUUID()}-${fileName}`;
   await uploadFileToS3(key, buffer, mimetype);
 
-  const resume = await db.orm.public.Resume.create({
-    userId: userId,
-    fileUrl: `${process.env.R2_ENDPOINT}/${key}`,
-    fileKey: key,
-    status: "PENDING",
-  });
+  let resume;
+  try {
+    resume = await db.orm.public.Resume.create({
+      userId,
+      fileUrl: `${process.env.R2_ENDPOINT}/${key}`,
+      fileKey: key,
+      status: "PENDING",
+    });
 
-  await ResumeQueue.add("process_Resume", {
-    resumeId: resume.id,
-    userId: userId,
-    fileKey: key,
-    fileType: mimetype,
-    fileName:fileName
-  }, {
-    attempts: 5,
-    backoff: {
-      type: "exponential",
-      delay: 2000,
+    await ResumeQueue.add(
+      "process_Resume",
+      { resumeId: resume.id, userId, fileKey: key, fileType: mimetype, fileName },
+      {
+        jobId: `process_resume_${resume.id}`,
+        attempts: 5,
+        backoff: { type: "exponential", delay: 2000 },
+      }
+    );
+
+    return resume;
+  } catch (error) {
+    console.error("Resume upload failed", error);
+
+    if (resume) {
+      await db.orm.public.Resume.where({ id: resume.id }).delete().catch(console.error);
     }
-  });
+    await deleteFileFromS3(key).catch(console.error);
 
-  return resume;
+    throw new AppError("Upload failed, please try again", 503);
+  }
 };
 
 
@@ -96,7 +104,7 @@ export const switchContext = async (
     throw new AppError("Session not found", 404);
   }
 
-  await redis.del(`session:${session.id}`);
+  await redis.del(`session:${session.id}`).catch(console.error);
 
   return session;
 };
@@ -105,7 +113,7 @@ export const getDashboardData = async (userId: number) => {
   return await db.orm.public.User.where({
     id: userId,
   })
-  .select("id","name","email","createdAt")
+    .select("id", "name", "email", "createdAt")
     .include("interviews")
     .include("createdInterviews")
     .first();
@@ -155,8 +163,8 @@ export const getUserDashOverview = async (
   const resume = await db.orm.public.Resume.where({
     userId,
   })
-  .select("candidateId","createdAt","id","resume","status","userId")
-  .first();
+    .select("candidateId", "createdAt", "id", "resume", "status", "userId")
+    .first();
 
   return { stats, interviews, resume };
 };
@@ -248,15 +256,15 @@ export const getUserNotifications = async (
       and(
         ...(tenantId
           ? [
-              n.tenantId.eq(tenantId),
-              n.createdAt.gte(membershipCreatedAt!),
-              or(n.actorId.isNull(), not(n.actorId.eq(userId))),
-              or(n.targetUserId.isNull(), not(n.targetUserId.eq(userId))),
-            ]
+            n.tenantId.eq(tenantId),
+            n.createdAt.gte(membershipCreatedAt!),
+            or(n.actorId.isNull(), not(n.actorId.eq(userId))),
+            or(n.targetUserId.isNull(), not(n.targetUserId.eq(userId))),
+          ]
           : [
-              n.tenantId.isNull(),
-              n.targetUserId.eq(userId),
-            ]),
+            n.tenantId.isNull(),
+            n.targetUserId.eq(userId),
+          ]),
 
         n.reads.none((r) => r.userId.eq(userId))
       )
@@ -279,17 +287,18 @@ export const readUserNotification = async (
     .where((n) =>
       and(
         n.id.in(ids),
+        n.reads.none((r) => r.userId.eq(userId)),
         ...(tenantId
           ? [
-              n.tenantId.eq(tenantId),
-              n.createdAt.gte(membershipCreatedAt!),
-              or(n.actorId.isNull(), not(n.actorId.eq(userId))),
-              or(n.targetUserId.isNull(), not(n.targetUserId.eq(userId))),
-            ]
+            n.tenantId.eq(tenantId),
+            n.createdAt.gte(membershipCreatedAt!),
+            or(n.actorId.isNull(), not(n.actorId.eq(userId))),
+            or(n.targetUserId.isNull(), not(n.targetUserId.eq(userId))),
+          ]
           : [
-              n.tenantId.isNull(),
-              n.targetUserId.eq(userId),
-            ])
+            n.tenantId.isNull(),
+            n.targetUserId.eq(userId),
+          ])
       )
     )
     .select("id")

@@ -1,28 +1,16 @@
+import { AppError } from "../Errors/App.error.js";
 
-export const interviewRemainingTime = (candidateInterview: any) => {
-  const INTERVIEW_DURATION_MS =
-    candidateInterview.durationMinutes * 60 * 1000;
-
-  const now = Temporal.Now.instant();
-
-  let remainingMs = INTERVIEW_DURATION_MS;
-
-  if (candidateInterview?.startedAt) {
-    const startedAt = Temporal.Instant.from(
-      candidateInterview.startedAt
-    );
-
-    const elapsedMs =
-      now.epochMilliseconds - startedAt.epochMilliseconds;
-
-    remainingMs = Math.max(
-      0,
-      INTERVIEW_DURATION_MS - elapsedMs
-    );
+export const interviewRemainingTime = (interview: {
+  expiresAt?: { epochMilliseconds: number } | null;
+}) => {
+  if (!interview.expiresAt) {
+    throw new AppError("Interview has no expiry time", 409);
   }
 
-  if (remainingMs === 0) {
-    throw new Error("Interview time has expired.");
+  const remainingMs = interview.expiresAt.epochMilliseconds - Date.now();
+
+  if (remainingMs <= 0) {
+    throw new AppError("Interview time has expired", 403);
   }
 
   return remainingMs;

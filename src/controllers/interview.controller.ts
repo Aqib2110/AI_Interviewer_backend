@@ -41,9 +41,9 @@ export const createSessionResumptionUpdate = async (
   next: NextFunction,
 ) => {
   try {
-    const { handle } = req.body;
+    const { handle,slug } = req.body;
     const { interviewId } = req.params;
-    await interviewService.createSessionResumptionUpdate(handle, interviewId);
+    await interviewService.createSessionResumptionUpdate(handle, interviewId, slug);
     return res.status(200).json({
       message: "sessionResumption updated successfully"
     })
@@ -304,10 +304,10 @@ export const interviewSegmentComplete = async (
   next: NextFunction,
 ) => {
   try {
-    const { uploadId } = req.body;
+    const { uploadId,interviewId,slug } = req.body;
     const { segmentId } = req.params;
 
-    await interviewService.interviewSegmentComplete(uploadId, segmentId);
+    await interviewService.interviewSegmentComplete(uploadId, segmentId,interviewId,slug);
 
     res.status(200).json({
       message: "Upload completed successfully",

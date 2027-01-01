@@ -43,7 +43,8 @@ export const createOrgInterviewSessionSchema = interviewSessionSchema;
 export const createUserInterviewSessionSchema = interviewSessionSchema;
 
 export const createSessionResumptionUpdateSchema = z.object({
-  handle: requiredString
+  handle: requiredString,
+  slug: requiredString
 });
 
 export const interviewParamsSchema = z.object({
@@ -73,25 +74,21 @@ export const createUserInterviewSchema = baseInterviewSchema.extend({
 
 const messageTimingSchema = z.object({
   interviewId: requiredString,
- askedAt: z.string().datetime().transform((value) => new Date(value)),
   segmentId: requiredString,
-  askedAtMs: z.number().int().nonnegative(),
+  askedAt: z.coerce.date(),
+  askedAtMs: z.number(),
 });
 
 export const createUserInterviewMsgSchema = messageTimingSchema.extend({
-  userMsg: requiredString,
-  aiMsg: requiredString,
+   userMsg: z.string().optional(),
+  aiMsg: z.string().optional(),
 });
 
 export const createOrgInterviewMsgSchema = messageTimingSchema.extend({
   organizationId: requiredString,
   slug: requiredString,
-  interviewId: requiredString,
-  segmentId: requiredString,
   userMsg: z.string().optional(),
   aiMsg: z.string().optional(),
-  askedAt: z.coerce.date(),
-  askedAtMs: z.number(),
 });
 
 export const createInterviewUploadSchema = z.object({
@@ -101,6 +98,8 @@ export const createInterviewUploadSchema = z.object({
 
 export const interviewSegmentCompleteSchema = z.object({
   uploadId: requiredString,
+  interviewId: requiredString,
+  slug: requiredString
 });
 
 export const interviewSegmentParamsSchema = z.object({

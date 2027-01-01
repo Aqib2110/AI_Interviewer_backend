@@ -1,6 +1,7 @@
 import { S3Client } from "@aws-sdk/client-s3";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { CreateMultipartUploadCommand, CompleteMultipartUploadCommand,ListPartsCommand,HeadObjectCommand } from "@aws-sdk/client-s3";
 import { UploadPartCommand } from "@aws-sdk/client-s3";
@@ -239,4 +240,14 @@ export const multiPartCompleted = async (
     key: key,
     alreadyCompleted: false,
   };
+};
+
+
+export const deleteFileFromS3 = async (key: string): Promise<void> => {
+  await s3Client.send(
+    new DeleteObjectCommand({
+      Bucket: process.env.R2_BUCKET_NAME!,
+      Key: key,
+    })
+  );
 };

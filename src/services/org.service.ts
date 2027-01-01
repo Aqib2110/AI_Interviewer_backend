@@ -81,22 +81,25 @@ export const createOrgInvitation = async (
     hours: 24,
   });
 
- const invitation = await db.orm.public.OrgInvitation.create({
-    email,
-    organizationId: orgId,
-    role,
-    tokenHash,
-    expiresAt,
-    status: "PENDING",
-    createdBy: userId,
-  });
+  const { invitation } = await db.transaction(async (tx: any) => {
+    const invitation = await tx.orm.public.OrgInvitation.create({
+      email,
+      organizationId: orgId,
+      role,
+      tokenHash,
+      expiresAt,
+      status: "PENDING",
+      createdBy: userId,
+    });
 
-  await db.orm.public.Notification.create({
-    actorId: userId,
-    tenantId: orgId,
-    type: "INVITATION",
-    message: `Invitation sent to ${email} to join organization`,
-  });
+    await tx.orm.public.Notification.create({
+      actorId: userId,
+      tenantId: orgId,
+      type: "INVITATION",
+      message: `Invitation sent to ${email} to join organization`,
+    });
+    return { invitation };
+  })
 
   await emailQueue.add("sendInvitationEmail", {
     email,
@@ -136,29 +139,35 @@ export const resendOrgInvitation = async (
     hours: 24,
   });
 
-  const updatedInvitation = await db.orm.public.OrgInvitation.where({
-    id: invitationId,
-  }).update({
-    tokenHash,
-    expiresAt,
-  });
+  const { updatedInvitation } = await db.transaction(async (tx: any) => {
+    const updatedInvitation = await tx.orm.public.OrgInvitation.where({
+      id: invitationId,
+      tokenHash: invitation.tokenHash,
+      expiresAt: invitation.expiresAt,
+    }).update({
+      tokenHash,
+      expiresAt,
+    });
 
-  if(!updatedInvitation)
-  {
-    throw new AppError("no invitation found",404);
-  }
-  await db.orm.public.Notification.create({
-    actorId: userId,
-    tenantId: orgId,
-    type: "INVITATION",
-    message: `Invitation resent to ${updatedInvitation?.email} to join organization`,
-  });
+    if (!updatedInvitation) {
+      throw new AppError("Invitation was just updated, please refresh", 409);
+    }
+
+    await tx.orm.public.Notification.create({
+      actorId: userId,
+      tenantId: orgId,
+      type: "INVITATION",
+      message: `Invitation resent to ${updatedInvitation?.email} to join organization`,
+    });
+
+    return { updatedInvitation };
+  })
 
   await emailQueue.add("sendInvitationEmail", {
-    email: invitation.email,
+    email: updatedInvitation.email,
     tokenHash,
   }, {
-    jobId:`reinvite-${updatedInvitation.id}`,
+    jobId: `reinvite-${updatedInvitation.id}-${expiresAt.epochMilliseconds}`,
     attempts: 5,
     backoff: {
       type: "exponential",
@@ -198,14 +207,27 @@ export const orgInvitationAccept = async (
       .where({
         id: invitation.id,
         status: "PENDING",
+        tokenHash: invitation.tokenHash
       })
       .include("organization")
       .update({
-        status: "ACCEPTED",
+        status: "ACCEPTED"
       });
 
     if (!orgInvitation) {
-      throw new AppError("invitation already accepted", 409);
+      const current = await tx.orm.public.OrgInvitation
+        .where({ id: invitation.id })
+        .first();
+
+      if (current?.status === "ACCEPTED") {
+        throw new AppError("invitation already accepted", 409);
+      }
+
+      if (current && current.tokenHash !== invitation.tokenHash) {
+        throw new AppError("This link is outdated. Please use the latest invitation email.", 409);
+      }
+
+      throw new AppError("invitation is no longer valid", 409);
     }
 
     const membership = await tx.orm.public.Membership
@@ -234,7 +256,7 @@ export const orgInvitationAccept = async (
   });
 
   if (result.session?.id) {
-    await redis.del(`session:${result.session.id}`);
+    await redis.del(`session:${result.session.id}`).catch(console.error);
   }
 
   return result.membership;
@@ -246,7 +268,15 @@ export const updateOrgMemberRole = async (
   tenantId: string,
   userId: number
 ) => {
-  const member =  await db.transaction(async (tx: any) => {
+  const member = await db.transaction(async (tx: any) => {
+    const organization = await tx.orm.public.Organization
+      .where({ id: tenantId })
+      .first();
+
+    if (organization?.adminId === memberId) {
+      throw new AppError("The admin's role cannot be changed", 403);
+    }
+
     const updatedMembership = await tx.orm.public.Membership
       .where({
         userId: memberId,
@@ -254,11 +284,11 @@ export const updateOrgMemberRole = async (
       })
       .include("user")
       .update({
-        role,
+        role
       });
 
     if (!updatedMembership) {
-      throw new AppError("Organization member not found", 404);
+      throw new AppError("Organization membership not found", 404);
     }
 
     const session = await tx.orm.public.Session.where({
@@ -273,14 +303,14 @@ export const updateOrgMemberRole = async (
       message: `${updatedMembership.user?.name ?? "Member"}'s role has been updated to ${role}`,
     });
 
-    return {updatedMembership, session};
+    return { updatedMembership, session };
   });
 
 
-   await redis.del(`tenant:${member.updatedMembership.userId}:${member.updatedMembership.organizationId}`);
+  await redis.del(`tenant:${member.updatedMembership.userId}:${member.updatedMembership.organizationId}`).catch(console.error);
 
   if (member?.session?.id) {
-    await redis.del(`session:${member.session.id}`);
+    await redis.del(`session:${member.session.id}`).catch(console.error);
   }
 
   return member?.updatedMembership;
@@ -294,6 +324,17 @@ export const deleteOrgMemberRole = async (
   userId: number,
 ) => {
   const result = await db.transaction(async (tx: any) => {
+    const organization = await tx.orm.public.Organization
+      .where({ id: orgId })
+      .first();
+
+    if (!organization) {
+      throw new AppError("Organization not found", 404);
+    }
+
+    if (organization.adminId === memberId) {
+      throw new AppError("The organization admin cannot be removed", 403);
+    }
     const user = await tx.orm.public.User.where({
       id: memberId,
     }).first();
@@ -313,7 +354,7 @@ export const deleteOrgMemberRole = async (
 
     const session = await tx.orm.public.Session.where({
       userId: memberId,
-      currentTenantId: orgId,
+      currentTenantId: orgId
     }).update({
       currentTenantId: null,
     });
@@ -338,10 +379,10 @@ export const deleteOrgMemberRole = async (
     };
   });
 
-  await redis.del(`tenant:${memberId}:${orgId}`);
+  await redis.del(`tenant:${memberId}:${orgId}`).catch(console.error);
 
   if (result.sessionId) {
-    await redis.del(`session:${result.sessionId}`);
+    await redis.del(`session:${result.sessionId}`).catch(console.error);
   }
 
   return result.member;
@@ -406,15 +447,15 @@ export const getCandidateInfo = async (id: string, tenantId: string) => {
         ...interview,
         interviewcandidate: candidate
           ? {
-              ...candidate,
-              resume: candidate.resume
-                ? {
-                    ...candidate.resume,
-                    fileUrl,
-                    fileKey: null,
-                  }
-                : null,
-            }
+            ...candidate,
+            resume: candidate.resume
+              ? {
+                ...candidate.resume,
+                fileUrl,
+                fileKey: null,
+              }
+              : null,
+          }
           : null,
       };
     }),
